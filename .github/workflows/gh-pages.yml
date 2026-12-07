@@ -38,6 +38,7 @@ jobs:
       - name: Checkout latest main branch code
         uses: actions/checkout@v7
         with:
+          persist-credentials: false
           ref: main
 
       - name: Setup Node.js

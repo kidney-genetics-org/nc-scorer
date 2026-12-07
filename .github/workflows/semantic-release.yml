@@ -9,6 +9,9 @@ on:
       - '.github/workflows/gh-pages.yml'
       - '**/*.md'
 
+permissions:
+  contents: read
+
 jobs:
   release:
     name: Semantic Release
