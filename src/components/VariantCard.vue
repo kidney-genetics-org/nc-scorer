@@ -338,7 +338,7 @@
                 :key="freqKey"
                 :config="config"
                 :value="
-                  (activeTab === 0 ? frequencyExtracted : frequencyExtracted2)[
+                  (activeTab === 0 ? frequencyDisplay : frequencyDisplay2)[
                     freqKey
                   ]
                 "
@@ -482,6 +482,10 @@ import {
   externalDbUrls,
 } from '@/config/variantAnnotationConfig.js';
 import { variantFrequencyConfig } from '@/config/variantFrequencyConfig.js';
+import {
+  extractMaxFrequencies,
+  formatFrequencyMap,
+} from '@/utils/frequencyUtils.js';
 import { variantScoreConfig } from '@/config/variantScoreConfig.js';
 import { getColor, formatValue } from '@/utils/format.js';
 import useRetryState from '@/composables/useRetryState.js';
@@ -802,31 +806,16 @@ export default {
       return getPrioritizedGeneSymbol(annotationSummary.value.fullAnnotation);
     });
 
-    // Compute frequency data from the first colocated variant.
-    const frequencyData = computed(() => {
-      if (
-        result.value &&
-        result.value.annotationData &&
-        result.value.annotationData.length > 0 &&
-        result.value.annotationData[0].colocated_variants &&
-        result.value.annotationData[0].colocated_variants.length > 0 &&
-        result.value.annotationData[0].colocated_variants[0].frequencies
-      ) {
-        return result.value.annotationData[0].colocated_variants[0].frequencies;
-      }
-      return null;
-    });
+    // Maximum frequency per population across every co-located record, the
+    // same aggregation the variant score uses.
+    const frequencyExtracted = computed(() =>
+      extractMaxFrequencies(result.value?.annotationData?.[0]),
+    );
 
-    // Extract the first nested object value from frequencies (regardless of its key).
-    const frequencyExtracted = computed(() => {
-      if (frequencyData.value && typeof frequencyData.value === 'object') {
-        const keys = Object.keys(frequencyData.value);
-        if (keys.length > 0) {
-          return frequencyData.value[keys[0]];
-        }
-      }
-      return null;
-    });
+    // Display strings keep rare alleles readable instead of showing "0.00".
+    const frequencyDisplay = computed(() =>
+      formatFrequencyMap(frequencyExtracted.value),
+    );
 
     // Compute visible frequency config entries.
     const visibleFrequencyConfig = computed(() => {
@@ -863,30 +852,13 @@ export default {
       return getPrioritizedGeneSymbol(annotationSummary2.value.fullAnnotation);
     });
 
-    const frequencyData2 = computed(() => {
-      if (
-        result2.value &&
-        result2.value.annotationData &&
-        result2.value.annotationData.length > 0 &&
-        result2.value.annotationData[0].colocated_variants &&
-        result2.value.annotationData[0].colocated_variants.length > 0 &&
-        result2.value.annotationData[0].colocated_variants[0].frequencies
-      ) {
-        return result2.value.annotationData[0].colocated_variants[0]
-          .frequencies;
-      }
-      return null;
-    });
+    const frequencyExtracted2 = computed(() =>
+      extractMaxFrequencies(result2.value?.annotationData?.[0]),
+    );
 
-    const frequencyExtracted2 = computed(() => {
-      if (frequencyData2.value && typeof frequencyData.value === 'object') {
-        const keys = Object.keys(frequencyData2.value);
-        if (keys.length > 0) {
-          return frequencyData2.value[keys[0]];
-        }
-      }
-      return null;
-    });
+    const frequencyDisplay2 = computed(() =>
+      formatFrequencyMap(frequencyExtracted2.value),
+    );
 
     const scoreSummary2 = computed(() => {
       if (
@@ -1187,6 +1159,7 @@ export default {
       result,
       annotationSummary,
       frequencyExtracted,
+      frequencyDisplay,
       scoreSummary,
       prioritizedGeneSymbol,
       isMaxRetriesError,
@@ -1205,6 +1178,7 @@ export default {
       result2,
       annotationSummary2,
       frequencyExtracted2,
+      frequencyDisplay2,
       scoreSummary2,
       prioritizedGeneSymbol2,
       isMaxRetriesError2,

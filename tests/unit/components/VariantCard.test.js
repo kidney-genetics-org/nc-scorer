@@ -444,4 +444,66 @@ describe('VariantCard Component (VariantCard.vue)', () => {
     wrapper.unmount();
   });
 
+  it('reads frequencies from every co-located record, not only the first', async () => {
+    const data = createMockVariantResult('22-36265860-A-G');
+    // An HGMD/COSMIC style record with no frequencies comes first, as for
+    // APOL1 rs73885319; the gnomAD record follows.
+    data.annotationData[0].colocated_variants = [
+      { id: 'CM1613', somatic: 1 },
+      { id: 'rs73885319', frequencies: { G: { gnomadg: 0.0624 } } },
+    ];
+    queryVariant.mockResolvedValueOnce({ data });
+    const wrapper = mountWithPlugins(VariantCard, {
+      props: { variantInput: '22-36265860-A-G' },
+      global: { provide: { retryState: createMockRetryState() } },
+    });
+    await flushPromises();
+    expect(wrapper.vm.frequencyExtracted).toEqual(
+      expect.objectContaining({ gnomadg: 0.0624 }),
+    );
+    expect(wrapper.text()).toContain('Population frequencies');
+    expect(wrapper.text()).toContain('0.0624');
+    expect(
+      wrapper.emitted('variant-score-updated').at(-1)[0].frequencyExtracted
+        .gnomadg,
+    ).toBe(0.0624);
+    wrapper.unmount();
+  });
+
+  it('reports the maximum frequency across records and alleles, as scoring does', async () => {
+    const data = createMockVariantResult('16-2138714-C-T');
+    data.annotationData[0].colocated_variants = [
+      { frequencies: { T: { gnomade: 0.0001, gnomadg: 0.002 } } },
+      { frequencies: { T: { gnomade: 0.0048 }, A: { gnomade: 0.0002 } } },
+    ];
+    queryVariant.mockResolvedValueOnce({ data });
+    const wrapper = mountWithPlugins(VariantCard, {
+      props: { variantInput: '16-2138714-C-T' },
+      global: { provide: { retryState: createMockRetryState() } },
+    });
+    await flushPromises();
+    expect(wrapper.vm.frequencyExtracted).toEqual({
+      gnomade: 0.0048,
+      gnomadg: 0.002,
+    });
+    wrapper.unmount();
+  });
+
+  it('keeps small frequencies legible instead of rounding them to 0.00', async () => {
+    const data = createMockVariantResult('16-2138714-C-T');
+    data.annotationData[0].colocated_variants = [
+      { frequencies: { T: { gnomade: 0.0004, gnomadg: 0.0011 } } },
+    ];
+    queryVariant.mockResolvedValueOnce({ data });
+    const wrapper = mountWithPlugins(VariantCard, {
+      props: { variantInput: '16-2138714-C-T' },
+      global: { provide: { retryState: createMockRetryState() } },
+    });
+    await flushPromises();
+    const text = wrapper.text();
+    expect(text).toContain('0.0011');
+    expect(text).toMatch(/4\.00e-4/);
+    expect(text).not.toContain('0.00 ');
+    wrapper.unmount();
+  });
 });
