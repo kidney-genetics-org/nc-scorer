@@ -21,7 +21,9 @@ export function useApiCache() {
 
   // Cache storage configuration
   // Discard legacy annotations produced before assembly routing was isolated.
-  const STORAGE_KEY = 'nc-scorer-api-cache-v2';
+  // Discard v2 entries: they may hold the gene index built by pairing the
+  // symbol and HGNC files positionally, which mislabelled almost every gene.
+  const STORAGE_KEY = 'nc-scorer-api-cache-v3';
   const DEFAULT_TTL = 30 * 60 * 1000; // 30 minutes in milliseconds
 
   // Keys whose value is derived from another cached entry. They are held in
@@ -88,6 +90,7 @@ export function useApiCache() {
     if (item.expires !== null && now >= item.expires) {
       // Remove expired item
       delete cacheState.cache[cacheKey];
+      memoryOnlyKeys.delete(cacheKey);
       saveToStorage();
       cacheState.misses++;
       return null;
@@ -133,10 +136,12 @@ export function useApiCache() {
     // oversized entry makes every later write fail the storage quota.
     if (persist) {
       memoryOnlyKeys.delete(cacheKey);
-      saveToStorage();
     } else {
       memoryOnlyKeys.add(cacheKey);
     }
+    // Always rewrite storage: marking a key memory-only must also evict a copy
+    // persisted under that key earlier, or the next load resurrects it.
+    saveToStorage();
 
     // Return the data with source information
     return {

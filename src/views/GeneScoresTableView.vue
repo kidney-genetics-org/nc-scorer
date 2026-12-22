@@ -148,9 +148,10 @@
 </template>
 
 <script>
-import { ref, onMounted, computed, reactive, watch } from 'vue';
+import { ref, onMounted, computed, reactive, watch, inject } from 'vue';
 import { logService } from '@/services/logService';
 import { fetchAllGeneScores } from '@/api/geneApi';
+import { API_CACHE_KEY } from '@/composables/useApiCache';
 import { generateExcel, generateCSV } from '@/utils/exportUtils';
 import ContentContainer from '@/components/ContentContainer.vue';
 
@@ -161,6 +162,8 @@ export default {
   },
 
   setup() {
+    // Shared with the gene search tab: both read the same gene summary.
+    const apiCache = inject(API_CACHE_KEY, null);
     // Table configuration
     const itemsPerPage = ref(10);
     const page = ref(1);
@@ -195,7 +198,7 @@ export default {
         loadingState.error = false;
         loadingState.errorMessage = '';
 
-        const response = await fetchAllGeneScores();
+        const response = await fetchAllGeneScores({ apiCache });
 
         if (response.data) {
           allGenes.value = response.data;

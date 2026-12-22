@@ -182,9 +182,14 @@ export async function fetchAllGeneScores(options = {}) {
       });
       const result = response.data;
 
-      // Store successful result in cache and get response with source info
+      // Store successful result in cache and get response with source info.
+      // Held in memory only: this payload is several megabytes, so persisting
+      // it exceeded the sessionStorage quota, which made every later cache
+      // write fail and cost about 175 ms of re-serialization each time.
       if (result && !skipCache && cacheKey && apiCache) {
-        return apiCache.setCachedItem(cacheKey, result, cacheTTL); // Returns {data, source} object
+        return apiCache.setCachedItem(cacheKey, result, cacheTTL, {
+          persist: false,
+        }); // Returns {data, source} object
       }
 
       // If skipCache is true, still return with source info

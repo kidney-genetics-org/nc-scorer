@@ -49,10 +49,11 @@
 </template>
 
 <script>
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, computed, inject } from 'vue';
 import { logService } from '@/services/logService';
 import { useRouter } from 'vue-router';
 import { fetchGeneSearchIndices, normalizeGeneSymbol } from '@/api/geneApi.js';
+import { API_CACHE_KEY } from '@/composables/useApiCache';
 
 // Match quality, best first. `auto-select-first` picks bucket 0, so an exact
 // symbol or identifier must always rank ahead of a partial match.
@@ -89,6 +90,11 @@ function rankItem(item, query, hgncQuery) {
 export default {
   name: 'GeneSearch',
   setup() {
+    // The gene index is derived from the multi-megabyte gene summary, so
+    // without the shared cache every visit to this tab downloads it again.
+    // Injected rather than created: a second cache instance would overwrite
+    // what the first persisted. Null outside the provider, as before.
+    const apiCache = inject(API_CACHE_KEY, null);
     const searchQuery = ref('');
     const router = useRouter();
     const autocompleteItems = ref([]);
@@ -142,7 +148,7 @@ export default {
     const loadIndices = async () => {
       isLoading.value = true;
       try {
-        const result = await fetchGeneSearchIndices();
+        const result = await fetchGeneSearchIndices({ apiCache });
 
         hgncToSymbolMap.value = result.hgncToSymbolMap || {};
 

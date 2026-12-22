@@ -63,11 +63,13 @@ describe('gene search indices', () => {
     const apiCache = useApiCache();
     await fetchGeneSearchIndices({ apiCache });
     const persisted = JSON.parse(
-      sessionStorage.getItem('nc-scorer-api-cache-v2') ?? '{}',
+      sessionStorage.getItem('nc-scorer-api-cache-v3') ?? '{}',
     );
     const keys = Object.keys(persisted);
-    // The summary it is derived from is persisted; the derived copy is not.
-    expect(keys.some((key) => key.startsWith('gene-scores-all'))).toBe(true);
+    // Neither the multi-megabyte summary nor the index derived from it is
+    // persisted: together they exceeded the sessionStorage quota, which made
+    // every later cache write fail and left nothing stored at all.
+    expect(keys.some((key) => key.startsWith('gene-scores-all'))).toBe(false);
     expect(keys.some((key) => key.startsWith('gene-search-indices'))).toBe(
       false,
     );
