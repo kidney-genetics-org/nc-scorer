@@ -17,7 +17,7 @@ import { iconConfig } from '@/config/iconConfig';
 // Import the theme configuration
 import themeConfig from '@/config/themeConfig.json';
 
-// Custom styles for Shepherd Tour are loaded only when needed via the useTour composable
+// Custom styles for the guided tour are loaded only when needed via the useTour composable
 
 // Configurable performance settings
 const ENABLE_PERFORMANCE_HINTS = true;

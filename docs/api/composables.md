@@ -139,7 +139,7 @@ if (darkTheme.value) {
 
 ### `useTour()`
 
-Interactive onboarding tour using Shepherd.js.
+Interactive onboarding tour using driver.js.
 
 **Functions:**
 ```javascript
