@@ -184,6 +184,7 @@ import { useRoute, useRouter } from 'vue-router';
 import VariantCard from '@/components/VariantCard.vue';
 import GeneCard from '@/components/GeneCard.vue';
 import InheritanceCard from '@/components/InheritanceCard.vue';
+import { gnomadDefaultUsed } from '@/utils/frequencyUtils.js';
 import CombinedScoreCard from '@/components/CombinedScoreCard.vue';
 import ContentContainer from '@/components/ContentContainer.vue';
 import CollaborationLinks from '@/components/CollaborationLinks.vue';
@@ -334,6 +335,19 @@ export default {
       if (noSegregationPatterns.includes(inheritance.value)) return false;
       const value = segregation.value;
       return value === null || String(value).trim() === '';
+    });
+
+    /**
+     * Mirrors the note batch writes into its Notes column. Without it a reader
+     * of the CSV sees a supplied p-value next to "penalty applied: No" and an
+     * inheritance score that the p-value played no part in, and reasonably
+     * concludes it contributed.
+     */
+    const segregationIgnoredNote = computed(() => {
+      if (!noSegregationPatterns.includes(inheritance.value)) return '';
+      const value = segregation.value;
+      if (value === null || String(value).trim() === '') return '';
+      return `Segregation p-value ignored: "${inheritance.value}" carries no segregation evidence.`;
     });
 
     const assessmentError = computed(() => {
@@ -508,6 +522,7 @@ export default {
         'Inheritance_Pattern',
         'Segregation_P_Value',
         'Missing_Segregation_Penalty_Applied',
+        'Notes',
 
         // Scores
         'NCS_Combined_Score',
@@ -531,6 +546,7 @@ export default {
         inheritance.value,
         segregation.value,
         missingSegregationPenaltyApplied.value ? 'Yes' : 'No',
+        segregationIgnoredNote.value,
 
         Number(formatScoreForTier(combinedScore)),
         resolveScoreTier(combinedScore).label,
@@ -615,9 +631,14 @@ export default {
             data.push(transcript.hgvsc);
           }
 
-          // State whether the variant score used an imputed CADD score.
+          // State whether the variant score used an imputed CADD score, and
+          // the same for the gnomAD frequencies: gnomADe is the most
+          // influential feature in the model, so flagging only CADD would be
+          // misleading in a reviewable artifact.
           headers.push('CADD_Default_Used');
           data.push(variantData.caddDefaultUsed ? 'Yes' : 'No');
+          headers.push('GnomAD_Default_Used');
+          data.push(gnomadDefaultUsed(variantData.frequencyExtracted));
 
           if (transcript.mane) {
             headers.push('MANE_Status');

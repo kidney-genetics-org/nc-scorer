@@ -40,9 +40,9 @@ export const exampleLists = [
     description: 'GRCh38 variants with illustrative inheritance inputs.',
     assembly: 'GRCh38',
     variants: [
-      'NM_001009944.3:c.11935C>T\tInherited dominant\t0.95',
-      'NM_033380.3:c.1871G>A\tX-linked recessive\t0.9',
-      '12-88101183-T-C\tHomozygous recessive\t1',
+      'NM_001009944.3:c.11935C>T\tInherited dominant\t0.03',
+      'NM_033380.3:c.1871G>A\tX-linked recessive\t0.05',
+      '12-88101183-T-C\tHomozygous recessive\t0.001',
     ],
   },
 ];

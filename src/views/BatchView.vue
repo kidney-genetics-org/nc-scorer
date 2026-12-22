@@ -424,7 +424,11 @@ function resolveInheritance(text) {
 
 /** Human-readable label lists for the input instructions. */
 const inheritanceLabelList = SCORABLE_INHERITANCE_LABELS.join(', ');
-const noSegregationPatternList = noSegregationPatterns.join(', ');
+// Compound heterozygous patterns are rejected outright in batch, so naming
+// them among the patterns whose supplied value is merely ignored is confusing.
+const noSegregationPatternList = noSegregationPatterns
+  .filter((label) => !requiresSecondVariant.includes(label))
+  .join(', ');
 
 const MAX_VARIANTS = 200;
 /** Requests run in parallel against the annotation and gene services. */

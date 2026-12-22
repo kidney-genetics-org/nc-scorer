@@ -73,3 +73,22 @@ export function formatFrequencyMap(frequencies) {
   }
   return formatted;
 }
+
+/**
+ * Report which gnomAD frequency features the variant score had to impute.
+ *
+ * Absent gnomAD frequencies default to 0 in the scoring config, matching the
+ * published model's zero fill. gnomADe is the most influential feature in that
+ * model, so an export that flags an imputed CADD score and stays silent about
+ * an imputed frequency misrepresents how the score was reached.
+ *
+ * @param {Object|null} frequencies - Maximum frequencies per field.
+ * @returns {string} 'No', or the names of the fields that were defaulted.
+ */
+export function gnomadDefaultUsed(frequencies) {
+  const labels = { gnomade: 'gnomADe', gnomadg: 'gnomADg' };
+  const defaulted = Object.entries(labels)
+    .filter(([field]) => !Number.isFinite(Number(frequencies?.[field])))
+    .map(([, label]) => label);
+  return defaulted.length === 0 ? 'No' : defaulted.join(', ');
+}

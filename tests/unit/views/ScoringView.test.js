@@ -555,6 +555,47 @@ describe('ScoringView View (ScoringView.vue)', () => {
     wrapper.unmount();
   });
 
+  it('records which gnomAD frequencies were imputed in the export', () => {
+    const wrapper = mountScoring();
+    wrapper.vm.handleVariantScoreUpdate({
+      score: 0.5,
+      prioritizedGeneSymbol: 'PKD1',
+      caddDefaultUsed: false,
+      frequencyExtracted: { gnomadg: 0.0624 },
+      selectedTranscript: { transcript_id: 'T1' },
+    });
+    wrapper.vm.handleGeneScoreUpdate({ score: 0.5, symbol: 'PKD1' });
+    wrapper.vm.handleInheritanceScoreUpdate({ score: 0.8 });
+    wrapper.vm.downloadResults();
+    const [headers, data] = exportUtils.generateCSV.mock.calls[0];
+    // gnomADe is the most influential feature in the model, so an export that
+    // flags only CADD misrepresents how the score was reached.
+    expect(headers).toContain('GnomAD_Default_Used');
+    expect(data[headers.indexOf('GnomAD_Default_Used')]).toBe('gnomADe');
+    wrapper.unmount();
+  });
+
+  it('notes a segregation p-value that was ignored', async () => {
+    mockRoute.query = { inheritance: 'Denovo', segregation: '0.001' };
+    const wrapper = mountScoring();
+    wrapper.vm.handleVariantScoreUpdate({
+      score: 0.5,
+      prioritizedGeneSymbol: 'PKD1',
+    });
+    wrapper.vm.handleGeneScoreUpdate({ score: 0.5, symbol: 'PKD1' });
+    wrapper.vm.handleInheritanceScoreUpdate({ score: 0.95 });
+    await wrapper.vm.$nextTick();
+    wrapper.vm.downloadResults();
+    const [headers, data] = exportUtils.generateCSV.mock.calls[0];
+    // Otherwise the CSV shows a p-value beside "penalty applied: No" and an
+    // inheritance score the p-value played no part in.
+    expect(data[headers.indexOf('Segregation_P_Value')]).toBe('0.001');
+    expect(data[headers.indexOf('Notes')]).toMatch(
+      /ignored.*carries no segregation evidence/i,
+    );
+    wrapper.unmount();
+  });
+
   describe('export context', () => {
     const completeAssessment = (wrapper, overrides = {}) => {
       wrapper.vm.handleVariantScoreUpdate({

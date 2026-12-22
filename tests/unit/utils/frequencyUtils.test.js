@@ -3,6 +3,7 @@ import {
   extractMaxFrequencies,
   formatFrequencyMap,
   formatFrequencyValue,
+  gnomadDefaultUsed,
 } from '@/utils/frequencyUtils.js';
 
 describe('extractMaxFrequencies', () => {
@@ -78,5 +79,19 @@ describe('formatFrequencyMap', () => {
       gnomadg: '0',
     });
     expect(formatFrequencyMap(null)).toBeNull();
+  });
+});
+
+describe('gnomadDefaultUsed', () => {
+  it.each([
+    [{ gnomade: 0.001, gnomadg: 0.002 }, 'No'],
+    [{ gnomade: 0, gnomadg: 0 }, 'No'],
+    [{ gnomadg: 0.0624 }, 'gnomADe'],
+    [{ gnomade: 0.0624 }, 'gnomADg'],
+    [{ af: 0.1 }, 'gnomADe, gnomADg'],
+    [null, 'gnomADe, gnomADg'],
+    [{ gnomade: 'n/a' }, 'gnomADe, gnomADg'],
+  ])('reports %j as %s', (frequencies, expected) => {
+    expect(gnomadDefaultUsed(frequencies)).toBe(expected);
   });
 });
