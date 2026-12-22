@@ -8,11 +8,13 @@ import {
 } from '@/utils/scoringUtils.js';
 import {
   baseScores,
+  scoringParameters,
   noSegregationPatterns,
   missingSegregationPenalty,
 } from '@/config/inheritanceConfig.js';
 import { scoreInterpretationConfig } from '@/config/scoreInterpretationConfig.js';
 import formulaConfig from '@/config/scoring/nephro_variant_score/formula_config.json';
+import variableConfig from '@/config/scoring/nephro_variant_score/variable_assignment_config.json';
 
 describe('Nephro Candidate Score (NCS) - Mathematical Engine', () => {
   describe('calculateNCS', () => {

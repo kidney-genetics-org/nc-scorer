@@ -31,6 +31,10 @@ export default [
     ignores: [
       'dist/',
       '**/node_modules/',
+      // Local tooling state: gitignored, but flat config does not read
+      // .gitignore, so `eslint .` would otherwise lint agent worktrees.
+      '.claude/',
+      '.worktrees/',
       '.husky/',
       'coverage/',
       'docs/.vitepress/cache/',
