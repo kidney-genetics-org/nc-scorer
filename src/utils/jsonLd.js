@@ -9,9 +9,9 @@ export function generateOrganizationSchema() {
     url: 'https://halbritter-lab.com',
     logo: {
       '@type': 'ImageObject',
-      url: `${seoConfig.baseUrl}/halbritter-lab-logo.png`,
-      width: 200,
-      height: 60
+      url: `${seoConfig.baseUrl}/img/logo.png`,
+      width: 192,
+      height: 192
     },
     sameAs: seoConfig.jsonLd.organization.sameAs,
     memberOf: {
@@ -40,7 +40,7 @@ export function generateWebApplicationSchema() {
       availability: 'https://schema.org/InStock'
     },
     featureList: seoConfig.jsonLd.webApplication.featureList,
-    screenshot: `${seoConfig.baseUrl}/screenshot.png`,
+    image: `${seoConfig.baseUrl}${seoConfig.defaultImage}`,
     creator: {
       '@id': `${seoConfig.baseUrl}/#organization`
     },
@@ -68,7 +68,7 @@ export function generateGeneSchema(geneData) {
   return {
     '@context': 'https://schema.org',
     '@type': 'Gene',
-    '@id': `${seoConfig.baseUrl}/gene/${gene.symbol}#gene`,
+    '@id': `${seoConfig.baseUrl}/symbols/${gene.symbol}#gene`,
     name: gene.symbol,
     alternativeName: gene.name,
     identifier: [
@@ -169,7 +169,7 @@ export function generateSearchActionSchema() {
       '@type': 'SearchAction',
       target: {
         '@type': 'EntryPoint',
-        urlTemplate: `${seoConfig.baseUrl}/search?q={search_term_string}`
+        urlTemplate: `${seoConfig.baseUrl}/symbols/{search_term_string}`
       },
       'query-input': 'required name=search_term_string'
     }
@@ -201,26 +201,22 @@ export function generateHowToSchema() {
       {
         '@type': 'HowToStep',
         name: 'Search for a gene',
-        text: 'Enter a gene symbol (e.g., PKD1) in the search box',
-        image: `${seoConfig.baseUrl}/tutorial/step1.png`
+        text: 'Enter a gene symbol (e.g., PKD1) in the search box'
       },
       {
         '@type': 'HowToStep',
         name: 'Select variant',
-        text: 'Choose a specific variant from the results',
-        image: `${seoConfig.baseUrl}/tutorial/step2.png`
+        text: 'Choose a specific variant from the results'
       },
       {
         '@type': 'HowToStep',
         name: 'Review score',
-        text: 'Examine the Nephro Candidate Score and variant details',
-        image: `${seoConfig.baseUrl}/tutorial/step3.png`
+        text: 'Examine the Nephro Candidate Score and variant details'
       },
       {
         '@type': 'HowToStep',
         name: 'Export results',
-        text: 'Download results in your preferred format',
-        image: `${seoConfig.baseUrl}/tutorial/step4.png`
+        text: 'Download results in your preferred format'
       }
     ],
     totalTime: 'PT5M',
