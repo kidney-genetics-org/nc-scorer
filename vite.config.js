@@ -10,6 +10,11 @@ import {
   variantLinkerBrowserPlugin,
   variantLinkerBrowserOptimizer,
 } from './scripts/variant-linker-browser.js';
+import {
+  geneRouteEntriesPlugin,
+  geneRoutePath,
+  loadGeneSymbols,
+} from './scripts/gene-pages.js';
 import { docsDevServer } from './scripts/docs-dev-server.js';
 import { vuetifyMotionPlugin } from './scripts/vuetify-motion.js';
 
@@ -21,8 +26,13 @@ const __dirname = path.dirname(__filename);
  *
  * GitHub Pages performs no SPA rewrite, so each one needs its own HTML entry
  * point (see the `spa-route-entries` plugin) and the sitemap must list exactly
- * these URLs. Parameterised routes (/symbols/:symbol, /variant/:variantInput,
- * /scoring/...) cannot be pre-rendered and stay out of both lists.
+ * these URLs.
+ *
+ * /symbols/:symbol is parameterised but bounded: every symbol is known ahead of
+ * time, so `gene-route-entries` pre-renders one shim per gene and the sitemap
+ * lists them too. /variant/:variantInput and /scoring/... take arbitrary user
+ * input (any HGVS string or VCF-style coordinate), cannot be enumerated, and
+ * stay out of both lists - they render through the 404.html fallback.
  */
 const STATIC_ROUTES = ['/', '/genes', '/batch', '/about', '/methodology'];
 
@@ -30,6 +40,12 @@ const STATIC_ROUTES = ['/', '/genes', '/batch', '/about', '/methodology'];
 export default defineConfig(async ({ mode }) => {
   // Dynamic import for the sitemap plugin (ESM module)
   const { default: VitePluginSitemap } = await import('vite-plugin-sitemap');
+
+  // Read from the committed list only: the build makes no network request, so
+  // an upstream outage cannot break a release. A missing or unusable list skips
+  // pre-rendering with a warning instead of failing the build.
+  const geneSymbols = loadGeneSymbols({ repoRoot: __dirname });
+  const geneRoutes = geneSymbols.map(geneRoutePath);
 
   return {
     plugins: [
@@ -72,9 +88,10 @@ export default defineConfig(async ({ mode }) => {
         // vite-plugin-sitemap has no `urls` option: the previous callback was
         // ignored and the plugin globbed dist/**/*.html instead, which produced
         // a sitemap of exactly "/" and "/stats".
-        dynamicRoutes: STATIC_ROUTES,
+        dynamicRoutes: [...STATIC_ROUTES, ...geneRoutes],
         // Routes come from dynamicRoutes alone. Globbing HTML files would also
-        // pick up the per-route entry points below and emit duplicate URLs.
+        // pick up the per-route and per-gene entry points below and emit
+        // duplicate URLs.
         extensions: [],
         exclude: ['/404', '/stats'],
         // public/robots.txt is the source of truth. The plugin's default
@@ -113,6 +130,10 @@ export default defineConfig(async ({ mode }) => {
           }
         },
       },
+      // One shim per gene symbol so /symbols/PKD1 answers HTTP 200 with its own
+      // title and Open Graph tags. Must run after `spa-route-entries` only in
+      // the sense that both read the built index.html; order is otherwise free.
+      geneRouteEntriesPlugin({ symbols: geneSymbols }),
     ],
     css: {
       preprocessorOptions: {

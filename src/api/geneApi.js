@@ -6,14 +6,95 @@ import { retryWithBackoff } from '@/utils/retry.js';
 
 const pendingGeneRequests = new Map();
 
-function requestGene(url) {
-  if (!pendingGeneRequests.has(url)) {
-    const pending = axios
-      .get(url, { timeout: 15000 })
-      .finally(() => pendingGeneRequests.delete(url));
-    pendingGeneRequests.set(url, pending);
+/**
+ * Build the error a cancelled gene request rejects with.
+ *
+ * `determineRetryBehavior()` in `retry.js` classifies this as non-retryable -
+ * it carries no response, no network error code and no network wording - so a
+ * cancelled request ends the retry loop instead of starting another attempt.
+ *
+ * @param {string} url - The request that was cancelled.
+ * @returns {import('@/types.js').ApiError} An abort error carrying the
+ *   conventional axios code.
+ */
+function geneAbortError(url) {
+  /** @type {import('@/types.js').ApiError} */
+  const error = new Error(`Gene request cancelled: ${url}`);
+  error.name = 'AbortError';
+  error.code = 'ERR_CANCELED';
+  return error;
+}
+
+/**
+ * Fetch a gene file, sharing one HTTP request between identical callers.
+ *
+ * Several rows of a batch ask for the same gene, so identical in-flight
+ * requests are shared by URL. Cancellation therefore cannot simply abort the
+ * shared request: one caller's signal must not cancel a request another caller
+ * is still waiting on. Each caller instead gets its own promise, which rejects
+ * as soon as that caller's signal aborts, and the entry counts its waiters.
+ * The transport is aborted - and the entry dropped, so a later call starts a
+ * fresh request - only once every waiter has abandoned it. Callers that pass no
+ * signal count as waiters that never abandon, which keeps the shared request
+ * running for them.
+ *
+ * @param {string} url - The gene file to fetch.
+ * @param {AbortSignal|null} [signal=null] - Optional per-caller cancellation.
+ * @returns {Promise<Object>} The axios response for this caller.
+ */
+function requestGene(url, signal = null) {
+  if (signal?.aborted) return Promise.reject(geneAbortError(url));
+
+  let entry = pendingGeneRequests.get(url);
+  if (!entry) {
+    const controller = new AbortController();
+    entry = { controller, waiters: 0, abandoned: 0, promise: null };
+    entry.promise = axios
+      .get(url, { timeout: 15000, signal: controller.signal })
+      .finally(() => {
+        if (pendingGeneRequests.get(url) === entry) {
+          pendingGeneRequests.delete(url);
+        }
+      });
+    pendingGeneRequests.set(url, entry);
   }
-  return pendingGeneRequests.get(url);
+
+  const shared = entry.promise;
+  entry.waiters += 1;
+  if (!signal) return shared;
+
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const release = () => {
+      settled = true;
+      signal.removeEventListener('abort', onAbort);
+    };
+    const onAbort = () => {
+      if (settled) return;
+      release();
+      entry.abandoned += 1;
+      if (entry.abandoned >= entry.waiters) {
+        if (pendingGeneRequests.get(url) === entry) {
+          pendingGeneRequests.delete(url);
+        }
+        entry.controller.abort();
+      }
+      reject(geneAbortError(url));
+    };
+    signal.addEventListener('abort', onAbort);
+    shared.then(
+      (response) => {
+        if (settled) return;
+        release();
+        resolve(response);
+      },
+      (error) => {
+        if (settled) return;
+        release();
+        reject(error);
+      },
+    );
+  });
 }
 
 /**
@@ -69,12 +150,13 @@ function normalizeHgncId(value) {
  * @param {Object} [options={}] - Options for fetching indices.
  * @param {boolean} [options.skipCache=false] - If true, bypasses cache.
  * @param {Object} [options.apiCache=null] - Optional API cache instance from useApiCache composable.
+ * @param {AbortSignal} [options.signal] - Optional signal cancelling the shared download.
  * @returns {Promise<{combinedItems: Array<{symbol: string, hgncId: string|null,
  *   display: string}>, hgncToSymbolMap: Object<string, string>}>} Alphabetical
  *   suggestions and the HGNC-to-symbol lookup.
  */
 export async function fetchGeneSearchIndices(options = {}) {
-  const { skipCache = false, apiCache = null } = options;
+  const { skipCache = false, apiCache = null, signal = null } = options;
 
   // Create cache variables
   let cacheKey = null;
@@ -93,10 +175,12 @@ export async function fetchGeneSearchIndices(options = {}) {
 
   try {
     // Reuse the gene score summary download (and its cache entry)
-    const { data } = await fetchAllGeneScores({ skipCache, apiCache });
+    const { data } = await fetchAllGeneScores({ skipCache, apiCache, signal });
     const rows = Array.isArray(data) ? data : [];
 
+    /** @type {Object<string, string>} */
     const hgncToSymbolMap = {};
+    /** @type {Array<{symbol: string, hgncId: string|null, display: string}>} */
     const combinedItems = [];
 
     for (const row of rows) {
@@ -147,6 +231,7 @@ export async function fetchGeneSearchIndices(options = {}) {
  * @param {boolean} [options.skipCache=false] - If true, bypasses cache.
  * @param {number} [options.cacheTTL] - Cache time to live in ms.
  * @param {Object} [options.apiCache=null] - Optional API cache instance from useApiCache composable.
+ * @param {AbortSignal} [options.signal] - Optional signal aborting the download and ending the retry loop.
  * @returns {Promise<Object>} The gene scores data with source information.
  */
 export async function fetchAllGeneScores(options = {}) {
@@ -157,6 +242,7 @@ export async function fetchAllGeneScores(options = {}) {
     skipCache = false,
     cacheTTL = 12 * 60 * 60 * 1000, // 12 hours default
     apiCache = null,
+    signal = null,
   } = options;
 
   // Cache variables at the top function scope
@@ -179,6 +265,7 @@ export async function fetchAllGeneScores(options = {}) {
       // Fetch the gene info summary file
       const response = await axios.get(geneApiConfig.geneInfoSummaryUrl, {
         timeout: 15000,
+        ...(signal ? { signal } : {}),
       });
       const result = response.data;
 
@@ -202,6 +289,7 @@ export async function fetchAllGeneScores(options = {}) {
       maxRetries: 3,
       initialDelay: 500,
       maxDelay: 5000,
+      ...(signal ? { signal } : {}),
       onRetry: (error, attempt) => {
         logService.warn(
           `Retry attempt ${attempt} for gene scores summary after error: ${error.message}`,
@@ -231,6 +319,7 @@ export async function fetchAllGeneScores(options = {}) {
  * @param {boolean} [options.skipCache=false] - If true, bypasses cache.
  * @param {number} [options.cacheTTL] - Cache time to live in ms.
  * @param {Object} [options.apiCache=null] - Optional API cache instance from useApiCache composable.
+ * @param {AbortSignal} [options.signal] - Optional signal cancelling this caller's request.
  * @returns {Promise<Object>} The gene data with source information.
  */
 export async function fetchGeneDetails(symbol, options = {}) {
@@ -242,6 +331,7 @@ export async function fetchGeneDetails(symbol, options = {}) {
     skipCache = false,
     cacheTTL = 30 * 60 * 1000, // 30 minutes default
     apiCache = null,
+    signal = null,
   } = options;
 
   // Cache variables at the top function scope
@@ -263,7 +353,7 @@ export async function fetchGeneDetails(symbol, options = {}) {
     async () => {
       // Construct the URL using the base URL from config and the symbol.
       const url = `${geneApiConfig.geneDetailsBaseUrl}${encodeURIComponent(normalizedSymbol)}.json`;
-      const response = await requestGene(url);
+      const response = await requestGene(url, signal);
       const result = response.data;
 
       // Store successful result in cache and get response with source info
@@ -281,6 +371,7 @@ export async function fetchGeneDetails(symbol, options = {}) {
       maxRetries: 3,
       initialDelay: 500,
       maxDelay: 5000,
+      ...(signal ? { signal } : {}),
       // Use our refined shouldRetry logic from the utility
       // This will automatically handle network errors and specific HTTP status codes
       shouldRetry: (error) => {

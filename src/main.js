@@ -77,17 +77,30 @@ const LOAD_FAILURE_MESSAGE =
   'This page could not load. Refresh the page or choose another page from the navigation.';
 
 /**
+ * Narrow a thrown value to something whose `message`/`name` can be read.
+ *
+ * Rejections reach this module as `unknown`: the router rejects with an Error,
+ * while a preload handler can reject with a plain object or a string.
+ * @param {unknown} value Thrown value.
+ * @returns {value is {message?: unknown, name?: unknown}} True for any object.
+ */
+function isErrorLike(value) {
+  return typeof value === 'object' && value !== null;
+}
+
+/**
  * Identify a failed dynamic import of an application chunk.
  * @param {unknown} error Error thrown by the router or by a module preload.
  * @returns {boolean} True when the failure is a missing/stale chunk.
  */
 function isChunkLoadError(error) {
-  const message = String(error?.message ?? error ?? '');
+  const detail = isErrorLike(error) ? error : null;
+  const message = String(detail?.message ?? error ?? '');
   return (
     /dynamically imported module/i.test(message) ||
     /Importing a module script failed/i.test(message) ||
     /error loading dynamically imported module/i.test(message) ||
-    /ChunkLoadError/i.test(error?.name ?? '')
+    /ChunkLoadError/i.test(String(detail?.name ?? ''))
   );
 }
 
@@ -190,8 +203,10 @@ if (import.meta.env.DEV && ENABLE_PERFORMANCE_HINTS) {
   // Monitor for Largest Contentful Paint
   new PerformanceObserver((entryList) => {
     for (const entry of entryList.getEntries()) {
+      // The observer is filtered to this entry type, which carries `element`.
+      const lcp = /** @type {LargestContentfulPaint} */ (entry);
       logService.debug(
-        `LCP: ${entry.startTime}ms - ${entry.element?.tagName || 'unknown element'}`,
+        `LCP: ${lcp.startTime}ms - ${lcp.element?.tagName || 'unknown element'}`,
       );
     }
   }).observe({ type: 'largest-contentful-paint', buffered: true });
@@ -199,7 +214,9 @@ if (import.meta.env.DEV && ENABLE_PERFORMANCE_HINTS) {
   // Monitor for First Input Delay
   new PerformanceObserver((entryList) => {
     for (const entry of entryList.getEntries()) {
-      const delay = entry.processingStart - entry.startTime;
+      // The observer is filtered to first-input entries, which carry timings.
+      const timing = /** @type {PerformanceEventTiming} */ (entry);
+      const delay = timing.processingStart - timing.startTime;
       logService.debug(`FID: ${Math.round(delay)}ms`);
     }
   }).observe({ type: 'first-input', buffered: true });

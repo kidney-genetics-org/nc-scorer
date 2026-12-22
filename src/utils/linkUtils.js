@@ -7,8 +7,11 @@ import { normalizeAssembly } from '@/utils/assemblyUtils.js';
 
 /**
  * Generate an external link using a pattern and replacing %s with the value
- * @param {string|number} value - The value to replace %s with in the pattern
- * @param {string} pattern - URL pattern with %s as placeholder
+ *
+ * Callers pass whatever a displayed field holds, so the value is stringified
+ * rather than assumed to be a scalar.
+ * @param {unknown} value - The value to replace %s with in the pattern
+ * @param {string} [pattern] - URL pattern with %s as placeholder
  * @returns {string} - The generated URL
  */
 export function generateExternalLink(value, pattern) {
@@ -23,7 +26,7 @@ export function generateExternalLink(value, pattern) {
   }
 
   // Replace the placeholder with the actual value
-  return pattern.replace('%s', encodeURIComponent(value));
+  return pattern.replace('%s', encodeURIComponent(String(value)));
 }
 
 /**

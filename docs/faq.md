@@ -141,9 +141,9 @@ If you use NC-Scorer in your research, please cite both our preprint publication
    > medRxiv 2025. DOI: [10.1101/2025.09.29.25336840](https://doi.org/10.1101/2025.09.29.25336840)
 
 2. **Software Release:**
-   > NC-Scorer: Nephro Candidate Score Web Application and Framework (v3.7.2).
+   > NC-Scorer: Nephro Candidate Score Web Application and Framework (v3.7.3).
    >
-   > Release Tag: [v3.7.2](https://github.com/kidney-genetics-org/nc-scorer/releases/tag/v3.7.2).
+   > Release Tag: [v3.7.3](https://github.com/kidney-genetics-org/nc-scorer/releases/tag/v3.7.3).
    >
    > URL: [https://nc-scorer.kidney-genetics.org/](https://nc-scorer.kidney-genetics.org/)
 

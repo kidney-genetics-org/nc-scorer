@@ -56,8 +56,9 @@ jobs:
       - name: Build Project
         run: npm run build
 
-      # vite.config.js (`spa-route-entries`) emits 404.html and one HTML entry
-      # point per static route, so deep links answer HTTP 200 instead of 404.
+      # vite.config.js emits 404.html and one HTML entry point per static route
+      # (`spa-route-entries`) plus one per gene symbol (`gene-route-entries`),
+      # so deep links answer HTTP 200 instead of 404.
       - name: Verify SPA entry points were built
         run: |
           for page in index 404 genes batch about methodology; do
@@ -66,6 +67,15 @@ jobs:
           test -s dist/robots.txt
           test -s dist/sitemap.xml
           test ! -e dist/stats.html || { echo "bundle report leaked into dist"; exit 1; }
+          # Gene pages are pre-rendered from the committed symbol list. Losing
+          # them is not fatal to the app, but it must not pass unnoticed.
+          test -s dist/symbols/PKD1.html || { echo "missing dist/symbols/PKD1.html"; exit 1; }
+          test -s "dist/symbols/C9orf72.html" || { echo "mixed-case gene entry missing"; exit 1; }
+          emitted=$(find dist/symbols -name '*.html' | wc -l)
+          echo "gene entry points: $emitted"
+          test "$emitted" -gt 10000 || { echo "far too few gene entry points"; exit 1; }
+          grep -q '<loc>https://nc-scorer.kidney-genetics.org/symbols/PKD1</loc>' dist/sitemap.xml \
+            || { echo "gene pages missing from sitemap"; exit 1; }
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v6

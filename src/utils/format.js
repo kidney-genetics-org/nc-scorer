@@ -16,15 +16,33 @@ const colorMap = {
 };
 
 /**
+ * Compare a numeric value against a threshold.
+ *
+ * A threshold is configured as a number for numeric fields and as a string for
+ * text fields, and may be omitted entirely. `Number()` reproduces the coercion
+ * the relational operators already performed: an absent or non-numeric
+ * threshold yields `NaN`, and every comparison with `NaN` is false.
+ *
+ * @param {number} value - The numeric value being coloured
+ * @param {number|string|undefined} threshold - The configured bound
+ * @returns {boolean} - True when the value is below the threshold
+ */
+const isBelow = (value, threshold) => value < Number(threshold);
+
+/**
+ * Compare a numeric value against a threshold it has to reach.
+ *
+ * @param {number} value - The numeric value being coloured
+ * @param {number|string|undefined} threshold - The configured bound
+ * @returns {boolean} - True when the value reaches the threshold
+ */
+const isAtLeast = (value, threshold) => value >= Number(threshold);
+
+/**
  * Get the appropriate color for a value based on configuration thresholds
  *
  * @param {any} value - The value to evaluate
- * @param {Object} config - Configuration object containing color thresholds
- * @param {Object} [config.colorThresholds] - Threshold values for color determination
- * @param {number|string} [config.colorThresholds.low] - Low threshold (negative/red)
- * @param {number|string} [config.colorThresholds.medium] - Medium threshold (warning/yellow)
- * @param {number|string} [config.colorThresholds.high] - High threshold (positive/green)
- * @param {string} [config.defaultColor] - Default color to use if no threshold matches
+ * @param {import('@/types.js').DisplayFieldConfig} [config={}] - Configuration object containing color thresholds
  * @returns {string} - The color to use, mapped to Vuetify theme
  */
 export const getColor = (value, config = {}) => {
@@ -37,11 +55,11 @@ export const getColor = (value, config = {}) => {
     let result = '';
 
     if (typeof value === 'number') {
-      if (value < config.colorThresholds.low) {
+      if (isBelow(value, config.colorThresholds.low)) {
         result = 'negative';
-      } else if (value < config.colorThresholds.medium) {
+      } else if (isBelow(value, config.colorThresholds.medium)) {
         result = 'warning';
-      } else if (value >= config.colorThresholds.high) {
+      } else if (isAtLeast(value, config.colorThresholds.high)) {
         result = 'positive';
       }
     } else if (typeof value === 'string') {
@@ -65,10 +83,7 @@ export const getColor = (value, config = {}) => {
  * Format a value according to configuration
  *
  * @param {any} value - The value to format
- * @param {Object} config - Configuration object
- * @param {string} [config.format] - Format type ('number', 'percent', etc.)
- * @param {number} [config.round] - Number of decimal places to round to
- * @param {string} [config.defaultValue=''] - Default value to return if input is null/undefined/empty
+ * @param {import('@/types.js').DisplayFieldConfig} [config={}] - Configuration object
  * @returns {string|number} - The formatted value
  */
 export const formatValue = (value, config = {}) => {

@@ -17,7 +17,9 @@
           "package.json",
           "package-lock.json",
           "CHANGELOG.md",
-          "CITATION.cff"
+          "CITATION.cff",
+          "docs/guide/citation.md",
+          "docs/faq.md"
         ],
         "message": "chore(release): ${nextRelease.version} [skip ci]\n\n${nextRelease.notes}"
       }

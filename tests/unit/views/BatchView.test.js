@@ -68,6 +68,62 @@ describe('batch scoring integrity', () => {
     wrapper.unmount();
   });
 
+  it('cancels in-flight gene requests and stops requesting further genes', async () => {
+    const genes = ['PKD1', 'PKD2', 'COL4A5', 'CEP290', 'NPHS1', 'NPHS2'];
+    const variants = genes.map((_gene, index) => `1-${1000 + index}-G-A`);
+    queryVariant.mockResolvedValue({
+      data: {
+        annotationData: genes.map((gene, index) => ({
+          input: variants[index],
+          variantKey: variants[index],
+          nephro_variant_score: 0.5,
+          transcript_consequences: [{ gene_symbol: gene }],
+        })),
+      },
+    });
+    // The gene requests stay in flight until their own signal aborts, which is
+    // what a stalled gene endpoint looks like to a cancelled run.
+    const geneSignals = [];
+    fetchGeneDetails.mockImplementation(
+      (_symbol, options) =>
+        new Promise((_resolve, reject) => {
+          geneSignals.push(options.signal);
+          options.signal.addEventListener('abort', () =>
+            reject(new Error('Gene request cancelled')),
+          );
+        }),
+    );
+
+    const wrapper = mountBatch();
+    wrapper.vm.variantsInput = variants.join('\n');
+    const pending = wrapper.vm.processVariants();
+    await flushPromises();
+
+    // Five of the six genes are in flight: the concurrency limit holds the last
+    // one back, so it can prove that cancelling stops further requests.
+    expect(fetchGeneDetails).toHaveBeenLastCalledWith(
+      'NPHS1',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    expect(fetchGeneDetails).toHaveBeenCalledTimes(5);
+
+    const cancel = wrapper
+      .findAll('button')
+      .find((button) => button.text() === 'Cancel processing');
+    await cancel.trigger('click');
+    expect(geneSignals).toHaveLength(5);
+    expect(geneSignals.every((signal) => signal.aborted)).toBe(true);
+
+    await pending;
+    await flushPromises();
+    expect(fetchGeneDetails).toHaveBeenCalledTimes(5);
+    expect(wrapper.vm.batchResults.every((row) => row.ncs === 'N/A')).toBe(
+      true,
+    );
+    expect(wrapper.vm.batchResults.every((row) => row.error === '')).toBe(true);
+    wrapper.unmount();
+  });
+
   it('processes the nephrology preset using verified variants and its matching assembly', async () => {
     const verified = new Set([
       'NM_001009944.3:c.11935C>T',

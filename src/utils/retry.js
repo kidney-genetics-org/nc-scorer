@@ -5,22 +5,14 @@
  *
  * This utility provides a robust way to retry failed API calls with exponential backoff.
  * It categorizes errors and only retries on transient issues that could resolve with time.
- * @param {Function} fn - Function that returns a promise
- * @param {Object} options - Retry options
- * @param {number} options.maxRetries - Maximum number of retry attempts (default: 4)
- * @param {number} options.initialDelay - Initial delay in ms (default: 1000)
- * @param {number} options.maxDelay - Maximum delay in ms (default: 16000)
- * @param {Function} options.shouldRetry - Override default retry logic (receives error object, returns boolean)
- * @param {Object} options.errorConfig - Configuration of error statuses by type (overrides defaults)
- * @param {Function} options.onRetry - Optional callback for retry attempts (receives error, attempt)
- * @param {Function} options.onSuccess - Optional callback when the function succeeds after retries
- * @param {Object} options.retryState - Optional external state object to track retries across components
- * @param {AbortSignal} options.signal - Optional signal; aborting stops the retry loop immediately
- * @param {number} options.maxRetryAfterDelay - Upper bound honoured for a server Retry-After header (default: 60000)
- * @returns {Promise} - The result of the function call
+ * @template T
+ * @param {() => Promise<T>} fn - Function that returns a promise
+ * @param {import('@/types.js').RetryOptions} [options={}] - Retry options
+ * @returns {Promise<T>} - The result of the function call
  */
 export async function retryWithBackoff(fn, options = {}) {
   // Default error configuration - can be overridden by options.errorConfig
+  /** @type {import('@/types.js').RetryErrorConfig} */
   const defaultErrorConfig = {
     // Network error patterns
     networkErrorPatterns: [
@@ -149,7 +141,7 @@ function sleep(ms, signal) {
  * Supports delay-seconds (including the fractional seconds Ensembl returns)
  * and the HTTP-date form, from either a plain object or AxiosHeaders.
  *
- * @param {Object} headers - Response headers from a failed request
+ * @param {import('@/types.js').ResponseHeaders} [headers] - Response headers from a failed request
  * @returns {number} Cooldown in milliseconds, 0 when absent or malformed
  */
 function parseRetryAfter(headers) {
@@ -171,8 +163,8 @@ function parseRetryAfter(headers) {
 /**
  * Determines if an error should be retried based on its type and the error configuration
  *
- * @param {Error} error - The error to examine
- * @param {Object} config - The error configuration object
+ * @param {import('@/types.js').ApiError} error - The error to examine
+ * @param {import('@/types.js').RetryErrorConfig} config - The error configuration object
  * @returns {boolean} - Whether to retry the error
  */
 function determineRetryBehavior(error, config) {
@@ -236,7 +228,7 @@ function determineRetryBehavior(error, config) {
  * Create a reusable retry state object that can be shared between components
  * to track retry information for visual feedback.
  *
- * @returns {Object} A retry state object with reactive properties
+ * @returns {import('@/types.js').RetryState} A retry state object with reactive properties
  */
 
 export function createRetryState() {
