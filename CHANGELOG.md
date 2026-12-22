@@ -1,3 +1,54 @@
+## [3.7.3](https://github.com/kidney-genetics-org/nc-scorer/compare/v3.7.2...v3.7.3) (2026-12-22)
+
+
+### Bug Fixes
+
+* **api:** cache the prioritized gene symbol for resolved coordinates ([d0cf122](https://github.com/kidney-genetics-org/nc-scorer/commit/d0cf12261319bde4a06875af054c0e5b83bd818c))
+* **api:** keep one retry budget for variant analysis ([92fcff0](https://github.com/kidney-genetics-org/nc-scorer/commit/92fcff0d7ce9e9894966cf8dc66e366374629fda))
+* **api:** make the gene cache actually cache, and stop it blowing the quota ([999b50e](https://github.com/kidney-genetics-org/nc-scorer/commit/999b50e951e99b32705f51de6012040a6f26d4c2))
+* **api:** merge data-layer retry, cache and notification fixes ([8d5574b](https://github.com/kidney-genetics-org/nc-scorer/commit/8d5574bb4f4f3cc915bd5c6983dd26503cca7f7e))
+* **api:** pair gene symbols with their own HGNC IDs ([865bdb2](https://github.com/kidney-genetics-org/nc-scorer/commit/865bdb2a34e9a05ea22e6e72d23cdab8ead53a4b))
+* **api:** request gene pages in their published, case-sensitive case ([a527fc6](https://github.com/kidney-genetics-org/nc-scorer/commit/a527fc6d8df6603bba27e6b65bafe10369a15b98))
+* **api:** survive a second consecutive upstream 503 ([8093071](https://github.com/kidney-genetics-org/nc-scorer/commit/8093071b5f7d125650097f13f31d35f21abbf1da))
+* **app:** recover from stale chunks after a deploy ([ddad395](https://github.com/kidney-genetics-org/nc-scorer/commit/ddad3956ebc6eb81842ad493eedbf468b594bc27))
+* **batch:** correct CEP290 example reference alleles ([ed5338e](https://github.com/kidney-genetics-org/nc-scorer/commit/ed5338e9a8ab6755c0c0a76be3556d06f4cd7435))
+* **batch:** merge batch validation, frequency and export fixes ([dfb8aad](https://github.com/kidney-genetics-org/nc-scorer/commit/dfb8aad6308b10dbf22143a798b094cac559f712))
+* **batch:** offer only labels batch scoring can score ([edcaab0](https://github.com/kidney-genetics-org/nc-scorer/commit/edcaab0a07b87194f45a5810c36c7bd6a94b36c5))
+* **batch:** reject compound heterozygous rows batch cannot assess ([4f72149](https://github.com/kidney-genetics-org/nc-scorer/commit/4f72149377972682036e68314ff719f0ec446707))
+* **batch:** validate and normalise inheritance labels ([e603a44](https://github.com/kidney-genetics-org/nc-scorer/commit/e603a4447dfae56348f2a663f0b0d54b2d376197))
+* **build:** emit a real sitemap, keep robots.txt, and ship per-route entries ([cac3479](https://github.com/kidney-genetics-org/nc-scorer/commit/cac3479ebb5af89f8f7d81799cc4f0e1f13be344))
+* **build:** merge SEO, release gating and publishing fixes ([867e81b](https://github.com/kidney-genetics-org/nc-scorer/commit/867e81b7a094dd808ca52c75ffcaaa8647ee8db3))
+* correctness, performance and publishing defects found in a full-repository audit ([#136](https://github.com/kidney-genetics-org/nc-scorer/issues/136)) ([ce766e5](https://github.com/kidney-genetics-org/nc-scorer/commit/ce766e535165ee2f1f96efa703e97078378cca44))
+* **export:** disclose imputed frequencies and ignored segregation ([6e06967](https://github.com/kidney-genetics-org/nc-scorer/commit/6e069676ce76c8f8e76b15f9f92cd3b9d9e5f894))
+* **export:** record run context and write scores as numbers ([9d61b11](https://github.com/kidney-genetics-org/nc-scorer/commit/9d61b119f77016eb7ebf09df2ce083c9e28731eb))
+* **logging:** keep log writes out of caller reactivity graphs ([b70c7d0](https://github.com/kidney-genetics-org/nc-scorer/commit/b70c7d0e10c9753d6a122659bf372ae134e84ca9))
+* **logging:** restore the saved log level lazily from settings ([26304fb](https://github.com/kidney-genetics-org/nc-scorer/commit/26304fb03a9e1739513c6ffe4ab09dbb9da264e7))
+* **scoring:** default missing gnomAD frequencies to zero ([c6c5c06](https://github.com/kidney-genetics-org/nc-scorer/commit/c6c5c06987d5a3076e3f69b152bc7ae3d11f5ec2))
+* **scoring:** ignore segregation evidence where it is not available ([e3c6f43](https://github.com/kidney-genetics-org/nc-scorer/commit/e3c6f4315924f9b8101b9f544be04031ed991df5))
+* **scoring:** keep the batch tier label consistent with its score ([c10e67d](https://github.com/kidney-genetics-org/nc-scorer/commit/c10e67df1699c8cf9a681810f5cc4deb32c17dab))
+* **scoring:** merge segregation, tier and model-constant fixes ([c42cb12](https://github.com/kidney-genetics-org/nc-scorer/commit/c42cb123a75d1b40aeada000c87cf1719437e370))
+* **scoring:** require one gene for compound heterozygous variants ([a99f6f3](https://github.com/kidney-genetics-org/nc-scorer/commit/a99f6f337d0b6a6943b81a749ba38314bcf28f87))
+* **scoring:** resolve smaller batch and validation defects ([d5cd58f](https://github.com/kidney-genetics-org/nc-scorer/commit/d5cd58fb429a60557e1cc10f278f94cc6c786072))
+* **search:** keep typed text when the gene field loses focus ([dcb2b8f](https://github.com/kidney-genetics-org/nc-scorer/commit/dcb2b8f788316044defeee8ed81d755638ec79b2))
+* **search:** rank gene suggestions and drop the reversed identifier match ([a16abcf](https://github.com/kidney-genetics-org/nc-scorer/commit/a16abcfe09046041fdd50642e8e5bbe09931c38b))
+* **seo:** key page metadata off real route names and params ([b3379f3](https://github.com/kidney-genetics-org/nc-scorer/commit/b3379f3b9439e67bbb77821642cc6871ced10f4f)), closes [#main-content](https://github.com/kidney-genetics-org/nc-scorer/issues/main-content)
+* **ui:** correct the CEP290 example reference alleles in search ([83324e8](https://github.com/kidney-genetics-org/nc-scorer/commit/83324e85fc1a96622ce0915d23ab23cf40363bd9))
+* **ui:** disclose an imputed CADD score ([51952b0](https://github.com/kidney-genetics-org/nc-scorer/commit/51952b03c090e0dc24b5bceabf31c6f2704baa40))
+* **ui:** drain queued notifications when the snackbar times out ([5bdc739](https://github.com/kidney-genetics-org/nc-scorer/commit/5bdc739dea180f972cc4a30191072d214597a90b))
+* **ui:** keep a notification raised during the drain delay ([21cde3b](https://github.com/kidney-genetics-org/nc-scorer/commit/21cde3b42cad029933505620b2658ebe5186dc75))
+* **ui:** keep the displayed NCS consistent with its priority tier ([9cf206f](https://github.com/kidney-genetics-org/nc-scorer/commit/9cf206f24f732b65317e24c69eeaf730f79371d5))
+* **ui:** label segregation evidence as a p-value, not a probability ([e71acf5](https://github.com/kidney-genetics-org/nc-scorer/commit/e71acf5e36d8d171790778f174a6ee123b10a4dd))
+* **ui:** render transcript menu badges and separate the Ensembl link ([564dae8](https://github.com/kidney-genetics-org/nc-scorer/commit/564dae8d477dee00358422076fc177531e25a35c))
+* **ui:** report the maximum population frequency legibly ([b7e60d6](https://github.com/kidney-genetics-org/nc-scorer/commit/b7e60d6839162dcbe2b48ccf9628534c60555523))
+* **ui:** size the interpretation bars by their score ranges ([6ee30f2](https://github.com/kidney-genetics-org/nc-scorer/commit/6ee30f24a89ef1c025fc3f849b8cf8172f95e803))
+
+
+### Performance Improvements
+
+* **api:** bound gene API requests with a request timeout ([8e8f8ba](https://github.com/kidney-genetics-org/nc-scorer/commit/8e8f8ba062b41137da642c69626621b1d70e610f))
+* **api:** stop storing a second copy of the gene index ([4ae743c](https://github.com/kidney-genetics-org/nc-scorer/commit/4ae743cb38ac2580ec1b9d6b739b6413fde26d56))
+* **ui:** stop logging whole annotation payloads from a computed ([85a89d3](https://github.com/kidney-genetics-org/nc-scorer/commit/85a89d3e5363cf5a557a137c65d6dd10ba827da7))
+
 ## [3.7.2](https://github.com/kidney-genetics-org/nc-scorer/compare/v3.7.1...v3.7.2) (2026-11-14)
 
 
