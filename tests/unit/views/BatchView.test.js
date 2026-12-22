@@ -43,12 +43,12 @@ describe('batch scoring integrity', () => {
         }),
     );
     const wrapper = mountBatch();
-    wrapper.vm.variantsInput = '16-2090952-G-A\n12-88101183-A-G';
+    wrapper.vm.variantsInput = '16-2090952-G-A\n12-88101183-T-C';
     const pending = wrapper.vm.processVariants();
     await flushPromises();
     expect(wrapper.text()).toContain('Annotating batch of 2 variants');
     expect(queryVariant).toHaveBeenCalledWith(
-      ['16-2090952-G-A', '12-88101183-A-G'],
+      ['16-2090952-G-A', '12-88101183-T-C'],
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
     const cancel = wrapper
@@ -73,7 +73,7 @@ describe('batch scoring integrity', () => {
       'NM_001009944.3:c.11935C>T',
       '16-2090952-G-A',
       'NM_033380.3:c.1871G>A',
-      '12-88101183-A-G',
+      '12-88101183-T-C',
     ]);
     queryVariant.mockImplementation(async (input) => {
       const items = Array.isArray(input) ? input : [input];
@@ -386,8 +386,8 @@ describe('batch scoring integrity', () => {
       data: {
         annotationData: [
           {
-            input: '12-88101183-A-G',
-            variantKey: '12-88101183-A-G',
+            input: '12-88101183-T-C',
+            variantKey: '12-88101183-T-C',
             nephro_variant_score: 0.8,
             transcript_consequences: [{ gene_symbol: 'CEP290' }],
           },
@@ -406,12 +406,12 @@ describe('batch scoring integrity', () => {
       return { data: {} };
     });
     const wrapper = mountBatch();
-    wrapper.vm.variantsInput = '16-2090952-G-A\n12-88101183-A-G';
+    wrapper.vm.variantsInput = '16-2090952-G-A\n12-88101183-T-C';
     await wrapper.vm.processVariants();
     expect(wrapper.vm.batchResults[0].variant).toBe('16-2090952-G-A');
     expect(wrapper.vm.batchResults[0].geneSymbol).toBe('PKD1');
     expect(wrapper.vm.batchResults[0].variantScore).toBe(0.2);
-    expect(wrapper.vm.batchResults[1].variant).toBe('12-88101183-A-G');
+    expect(wrapper.vm.batchResults[1].variant).toBe('12-88101183-T-C');
     expect(wrapper.vm.batchResults[1].geneSymbol).toBe('CEP290');
     expect(wrapper.vm.batchResults[1].variantScore).toBe(0.8);
     wrapper.unmount();
@@ -461,7 +461,7 @@ describe('batch scoring integrity', () => {
     queryVariant.mockRejectedValueOnce(error400); // for first variant
     queryVariant.mockResolvedValueOnce(annotation()); // for second variant
     const wrapper = mountBatch();
-    wrapper.vm.variantsInput = '16-2090952-G-A\n12-88101183-A-G';
+    wrapper.vm.variantsInput = '16-2090952-G-A\n12-88101183-T-C';
     await wrapper.vm.processVariants();
     expect(wrapper.vm.batchResults[0].error).toContain(
       'Reference allele mismatch',
@@ -481,8 +481,8 @@ describe('batch scoring integrity', () => {
               'No valid VCF string found in Variant Recoder response for variant "NM_001009944.3:c.11935C>T"',
           },
           {
-            input: '12-88101183-A-G',
-            variantKey: '12-88101183-A-G',
+            input: '12-88101183-T-C',
+            variantKey: '12-88101183-T-C',
             nephro_variant_score: 0.5,
             transcript_consequences: [{ gene_symbol: 'CEP290' }],
           },
@@ -501,7 +501,7 @@ describe('batch scoring integrity', () => {
     });
     fetchGeneDetails.mockResolvedValue({ data: { ngs: 0.5 } });
     const wrapper = mountBatch();
-    wrapper.vm.variantsInput = 'NM_001009944.3:c.11935C>T\n12-88101183-A-G';
+    wrapper.vm.variantsInput = 'NM_001009944.3:c.11935C>T\n12-88101183-T-C';
     await wrapper.vm.processVariants();
     expect(queryVariant).toHaveBeenCalledWith(
       'NM_001009944:c.11935C>T',
@@ -522,7 +522,7 @@ describe('batch scoring integrity', () => {
         }),
     );
     const wrapper = mountBatch();
-    wrapper.vm.variantsInput = '16-2090952-G-A\n12-88101183-A-G';
+    wrapper.vm.variantsInput = '16-2090952-G-A\n12-88101183-T-C';
     const pending = wrapper.vm.processVariants();
     await flushPromises();
 
@@ -555,8 +555,8 @@ describe('batch scoring integrity', () => {
             transcript_consequences: [{ gene_symbol: 'PKD1' }],
           },
           {
-            input: '12-88101183-A-G',
-            variantKey: '12-88101183-A-G',
+            input: '12-88101183-T-C',
+            variantKey: '12-88101183-T-C',
             nephro_variant_score: 0.5,
             transcript_consequences: [{ gene_symbol: 'PKD1' }],
           },
@@ -662,5 +662,26 @@ describe('batch inheritance label handling', () => {
     }
     expect(queryVariant).not.toHaveBeenCalled();
     wrapper.unmount();
+  });
+});
+
+describe('batch example presets', () => {
+  it('ships CEP290 examples whose reference allele matches GRCh38', () => {
+    // Verified against the Ensembl GRCh38 reference: 12:88101183 is T and
+    // 12:88077263 is C. A wrong REF is annotated silently by VEP, which
+    // returns no CADD score, so the example would be scored from the
+    // imputed CADD default.
+    const variants = exampleLists.flatMap((example) => example.variants);
+    expect(variants.some((variant) => variant.includes('12-88101183'))).toBe(
+      true,
+    );
+    for (const variant of variants) {
+      if (variant.includes('12-88101183')) {
+        expect(variant).toContain('12-88101183-T-C');
+      }
+      if (variant.includes('12-88077263')) {
+        expect(variant).toContain('12-88077263-C-A');
+      }
+    }
   });
 });

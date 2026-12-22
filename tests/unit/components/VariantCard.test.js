@@ -413,4 +413,35 @@ describe('VariantCard Component (VariantCard.vue)', () => {
 
     expect(wrapper.text()).toContain('Cached');
   });
+
+  it('warns when VEP reports a reference allele discrepancy', async () => {
+    const data = createMockVariantResult('12-88101183-A-G');
+    data.annotationData[0].transcript_consequences[0].given_ref = 'A';
+    data.annotationData[0].transcript_consequences[0].used_ref = 'T';
+    queryVariant.mockResolvedValueOnce({ data });
+    const wrapper = mountWithPlugins(VariantCard, {
+      props: { variantInput: '12-88101183-A-G' },
+      global: { provide: { retryState: createMockRetryState() } },
+    });
+    await flushPromises();
+    expect(wrapper.text()).toContain('Reference allele mismatch');
+    expect(wrapper.text()).toContain('A');
+    expect(wrapper.text()).toContain('T');
+    wrapper.unmount();
+  });
+
+  it('does not warn when the submitted reference allele matches', async () => {
+    const data = createMockVariantResult('12-88101183-T-C');
+    data.annotationData[0].transcript_consequences[0].given_ref = 'T';
+    data.annotationData[0].transcript_consequences[0].used_ref = 'T';
+    queryVariant.mockResolvedValueOnce({ data });
+    const wrapper = mountWithPlugins(VariantCard, {
+      props: { variantInput: '12-88101183-T-C' },
+      global: { provide: { retryState: createMockRetryState() } },
+    });
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('Reference allele mismatch');
+    wrapper.unmount();
+  });
+
 });

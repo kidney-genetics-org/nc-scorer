@@ -140,6 +140,25 @@
       <v-alert v-if="scoreError" type="error" variant="tonal" class="mb-3">
         {{ scoreError }}
       </v-alert>
+      <v-alert
+        v-if="activeTab === 0 ? refMismatch : refMismatch2"
+        type="warning"
+        variant="tonal"
+        class="mb-3"
+      >
+        Reference allele mismatch: the annotation reports the submitted
+        reference allele
+        <strong>{{
+          (activeTab === 0 ? refMismatch : refMismatch2).given
+        }}</strong>
+        but used
+        <strong>{{
+          (activeTab === 0 ? refMismatch : refMismatch2).used
+        }}</strong>
+        for this position. Check the coordinates and genome assembly: a
+        reference allele that does not match the assembly changes the predicted
+        consequence and the variant score.
+      </v-alert>
       <!-- Add tabs for compound heterozygous variants -->
       <v-tabs v-if="hasSecondVariant" v-model="activeTab" class="mb-4" grow>
         <v-tab :value="0">
@@ -715,6 +734,30 @@ export default {
       );
     });
 
+    /**
+     * Report a reference-allele discrepancy when the annotation exposes one.
+     * VEP returns `given_ref` (the submitted reference) and `used_ref` (the
+     * reference it annotated against) on each transcript consequence; the two
+     * differ only when the submitted allele was corrected.
+     *
+     * @param {Array} transcripts - Transcript consequences for one variant.
+     * @returns {{given: string, used: string}|null} The first discrepancy found.
+     */
+    const findRefMismatch = (transcripts) => {
+      for (const tc of transcripts || []) {
+        const given = tc?.given_ref;
+        const used = tc?.used_ref;
+        if (given && used && given !== used) return { given, used };
+      }
+      return null;
+    };
+    const refMismatch = computed(() =>
+      findRefMismatch(transcriptOptions.value),
+    );
+    const refMismatch2 = computed(() =>
+      findRefMismatch(transcriptOptions2.value),
+    );
+
     // Function to get color for impact badges
     const getImpactColor = (impact) => {
       const impactColors = {
@@ -1127,6 +1170,8 @@ export default {
 
     return {
       scoreError,
+      refMismatch,
+      refMismatch2,
       // UI Control
       activeTab,
       hasSecondVariant,
