@@ -52,13 +52,33 @@ describe('Nephro Candidate Score (NCS) - Mathematical Engine', () => {
   });
 
   describe('calculateInheritanceScore', () => {
-    it('applies base scores accurately for all supported patterns', () => {
-      for (const [pattern, expectedBase] of Object.entries(baseScores)) {
-        // Without segregation penalty (p-value = 1.0)
-        const score = calculateInheritanceScore(pattern, 1.0);
-        expect(score).toBeCloseTo(expectedBase, 6);
-      }
+    // Literal expectations: reading the expected value out of baseScores would
+    // compare the configuration with itself and pin nothing.
+    const expectedBaseScores = [
+      ['Denovo', 0.95],
+      ['Homozygous recessive', 0.8],
+      ['Compound heterozygous (confirmed)', 0.8],
+      ['X-linked recessive', 0.7],
+      ['X-linked dominant', 0.5],
+      ['Inherited dominant', 0.4],
+      ['Compound heterozygous (suspected)', 0.4],
+      ['Unknown', 0.1],
+    ];
+
+    it('configures the documented base score for every supported pattern', () => {
+      expect(Object.entries(baseScores)).toEqual(expectedBaseScores);
     });
+
+    it.each(expectedBaseScores)(
+      'scores %s at its base value without segregation evidence',
+      (pattern, expectedBase) => {
+        // p-value of 1.0 adds no evidence, so the base score stands alone.
+        expect(calculateInheritanceScore(pattern, 1.0)).toBeCloseTo(
+          expectedBase,
+          6,
+        );
+      },
+    );
 
     it('defaults to base score 0.1 for unrecognized inheritance patterns', () => {
       const score = calculateInheritanceScore('NonExistentPattern', 1.0);
@@ -91,12 +111,13 @@ describe('Nephro Candidate Score (NCS) - Mathematical Engine', () => {
       expect(penalizedScoreUndefined).toBeCloseTo(0.4 * missingSegregationPenalty, 6);
     });
 
-    it('does NOT apply penalty for patterns in noSegregationPatterns', () => {
-      for (const pattern of noSegregationPatterns) {
-        const baseScore = baseScores[pattern] ?? 0.1;
-        const score = calculateInheritanceScore(pattern, null);
-        expect(score).toBeCloseTo(baseScore, 6);
-      }
+    it.each([
+      ['Denovo', 0.95],
+      ['Unknown', 0.1],
+      ['Compound heterozygous (suspected)', 0.4],
+    ])('does NOT apply the missing-data penalty to %s', (pattern, expected) => {
+      expect(noSegregationPatterns).toContain(pattern);
+      expect(calculateInheritanceScore(pattern, null)).toBeCloseTo(expected, 6);
     });
 
     it('throws error when p-value or base score are out of [0, 1] range', () => {
@@ -140,6 +161,12 @@ describe('Nephro Candidate Score (NCS) - Mathematical Engine', () => {
 
     it('verifies standard rounding configuration is 2', () => {
       expect(scoreInterpretationConfig.standardRounding).toBe(2);
+    });
+
+    it('pins the segregation transformation parameters', () => {
+      expect(scoringParameters.gamma).toBe(0.001);
+      expect(scoringParameters.epsilon).toBe(1e-10);
+      expect(missingSegregationPenalty).toBe(0.8);
     });
   });
 
