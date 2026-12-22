@@ -32,6 +32,12 @@ let variantLinkerModule;
  * @param {string} [options.filter=''] - Filtering criteria as a string.
  * @param {string} [options.assembly='GRCh38'] - Genome assembly to use ('GRCh37' or 'GRCh38').
  * @param {Object} [options.apiCache=null] - Optional API cache instance from useApiCache composable.
+ * @param {AbortSignal|null} [options.signal=null] - Optional signal; aborting cancels the request and the retry loop.
+ * @param {((error: import('@/types.js').ApiError, attempt: number) => void)|null} [options.onRetry=null] - Called before each retry.
+ * @param {((attempts: number) => void)|null} [options.onSuccess=null] - Called when the analysis succeeds after retries.
+ * @param {import('@/types.js').RetryState} [options.retryState] - External state object to track retries.
+ * @param {number} [options.maxRetries=2] - Retry budget owned by this module; variant-linker itself performs a single attempt.
+ * @param {Object} [options.requestOptions] - Extra request options forwarded to variant-linker.
  * @returns {Promise<Object|string>} The result of the variant analysis. Returns object/array for JSON or string for other formats.
  * @throws {Error} If analyzeVariant is not a function on the variant-linker module.
  */

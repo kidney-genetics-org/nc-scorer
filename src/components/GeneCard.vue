@@ -88,7 +88,6 @@
                 description: item.description,
                 style: item.style,
                 font: item.font,
-                colorThresholds: item.colorThresholds,
                 isKeyScore: item.isKeyScore,
                 scoreType: item.scoreType,
               }"
@@ -115,6 +114,20 @@ import { scoreInterpretationConfig } from '@/config/scoreInterpretationConfig.js
 import { API_CACHE_KEY } from '@/composables/useApiCache';
 import { parseUnitScore } from '@/utils/scoringUtils.js';
 
+/**
+ * One rendered row of the gene evidence table, derived from a gene field and
+ * its display configuration.
+ * @typedef {Object} GeneEvidenceRow
+ * @property {string} [label] - Row label.
+ * @property {string} [description] - Tooltip text.
+ * @property {string|number} value - Formatted field value.
+ * @property {string} color - Colour derived from the unformatted value.
+ * @property {string} [style] - Presentation style ('chip', 'text', ...).
+ * @property {string} [font] - Font treatment ('bold', 'italic').
+ * @property {boolean} isKeyScore - Whether the field is highlighted as a score.
+ * @property {string|null} scoreType - Which score the field shows.
+ */
+
 export default {
   name: 'GeneCard',
   components: {
@@ -127,7 +140,7 @@ export default {
     },
   },
   setup(props, { emit }) {
-    const geneData = ref({});
+    const geneData = ref(/** @type {import('@/types.js').GeneDetails} */ ({}));
     const loading = ref(true);
     const error = ref(null);
     const isMaxRetriesError = ref(false);
@@ -149,6 +162,7 @@ export default {
 
     // Compute gene details formatted by the configuration.
     const filteredGeneData = computed(() => {
+      /** @type {Object<string, GeneEvidenceRow>} */
       const formattedData = {};
       if (geneData.value) {
         Object.entries(geneData.value).forEach(([key, value]) => {

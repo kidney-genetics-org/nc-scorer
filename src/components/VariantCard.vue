@@ -509,15 +509,20 @@ import variantScoreVariableConfig from '@/config/scoring/nephro_variant_score/va
  * scoring configuration so the card can never quote a stale value.
  */
 const CADD_DEFAULT = (() => {
-  const assignment =
-    variantScoreVariableConfig?.variables?.[
-      'transcript_consequences.*.cadd_phred'
-    ];
+  /**
+   * A variable assignment is written either as a compact string
+   * (`max:target|default:7.226`) or as an object carrying the same fields.
+   * @type {Record<string, string | { target?: string, aggregator?: string, default?: unknown }>}
+   */
+  const variables = variantScoreVariableConfig?.variables ?? {};
+  const assignment = variables['transcript_consequences.*.cadd_phred'];
   const match =
     typeof assignment === 'string'
       ? assignment.match(/default:([\d.eE+-]+)/)
       : null;
-  const parsed = match ? Number(match[1]) : Number(assignment?.default);
+  const parsed = match
+    ? Number(match[1])
+    : Number(typeof assignment === 'object' ? assignment?.default : undefined);
   return Number.isFinite(parsed) ? parsed : null;
 })();
 
