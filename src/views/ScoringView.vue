@@ -303,11 +303,29 @@ export default {
     const isCompoundHet = computed(() => {
       return requiresSecondVariant.includes(inheritance.value);
     });
+    /**
+     * Both alleles of a compound heterozygous case must lie in one gene.
+     * VariantCard resolves each variant separately, so compare the two
+     * prioritized symbols before the gene score of the first one is reused
+     * for the pair.
+     */
+    const compoundGeneConflict = computed(() => {
+      const first = scoreState.variantData?.prioritizedGeneSymbol;
+      const second =
+        scoreState.variantData?.secondVariantData?.prioritizedGeneSymbol;
+      if (!first || !second) return null;
+      return first === second ? null : { first, second };
+    });
+
     const assessmentError = computed(() => {
       if (!assembly.value)
         return `${UNSUPPORTED_ASSEMBLY_MESSAGE} Use Edit Search to update it.`;
       if (isCompoundHet.value && !variantInput2.value.trim()) {
         return 'A second variant is required for this inheritance pattern. Use Edit Search to provide it.';
+      }
+      if (isCompoundHet.value && compoundGeneConflict.value) {
+        const { first, second } = compoundGeneConflict.value;
+        return `Both variants of a compound heterozygous assessment must affect the same gene, but they resolve to ${first} and ${second}. Only ${first} evidence would be scored. Use Edit Search to correct the second variant.`;
       }
       if (scoreState.variantData) {
         if (scoreState.variantData.error)

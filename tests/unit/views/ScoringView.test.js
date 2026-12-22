@@ -492,4 +492,46 @@ describe('ScoringView View (ScoringView.vue)', () => {
       },
     });
   });
+
+  it('refuses a compound assessment whose two variants are in different genes', async () => {
+    mockRoute.query = {
+      inheritance: 'Compound heterozygous (confirmed)',
+      variant2: 'chr22-36265860-A-G',
+    };
+    const wrapper = mountScoring();
+    wrapper.vm.handleVariantScoreUpdate({
+      score: 0.9,
+      isCompoundHet: true,
+      prioritizedGeneSymbol: 'PKD1',
+      secondVariantData: { prioritizedGeneSymbol: 'APOL1' },
+    });
+    wrapper.vm.handleGeneScoreUpdate({ score: 0.94, symbol: 'PKD1' });
+    wrapper.vm.handleInheritanceScoreUpdate({ score: 0.8 });
+    await wrapper.vm.$nextTick();
+    expect(wrapper.vm.combinedScoreAvailable).toBe(false);
+    expect(wrapper.text()).toContain('PKD1');
+    expect(wrapper.text()).toContain('APOL1');
+    expect(wrapper.text()).toMatch(/same gene/i);
+    wrapper.unmount();
+  });
+
+  it('completes a compound assessment when both variants share a gene', async () => {
+    mockRoute.query = {
+      inheritance: 'Compound heterozygous (confirmed)',
+      variant2: 'chr16-2138715-C-T',
+    };
+    const wrapper = mountScoring();
+    wrapper.vm.handleVariantScoreUpdate({
+      score: 0.9,
+      isCompoundHet: true,
+      prioritizedGeneSymbol: 'PKD1',
+      secondVariantData: { prioritizedGeneSymbol: 'PKD1' },
+    });
+    wrapper.vm.handleGeneScoreUpdate({ score: 0.94, symbol: 'PKD1' });
+    wrapper.vm.handleInheritanceScoreUpdate({ score: 0.8 });
+    await wrapper.vm.$nextTick();
+    expect(wrapper.vm.combinedScoreAvailable).toBe(true);
+    expect(wrapper.text()).not.toMatch(/same gene/i);
+    wrapper.unmount();
+  });
 });
