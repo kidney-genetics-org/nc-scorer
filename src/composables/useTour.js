@@ -83,9 +83,9 @@ const TOUR_STEPS = [
     element: '#segregation-probability-input',
     side: 'bottom',
     optional: true,
-    title: 'Segregation Probability',
+    title: 'Segregation p-value',
     description:
-      '<p>For family studies, enter the segregation probability value (0-1).</p><p>This field is not always required, depending on the inheritance pattern selected.</p>',
+      '<p>For family studies, enter the segregation p-value (0-1). A lower value means stronger evidence that the variant co-segregates with disease.</p><p>This field only appears for inheritance patterns that use segregation evidence.</p>',
   },
   {
     id: 'search-button',
@@ -130,7 +130,7 @@ const TOUR_STEPS = [
     optional: true,
     title: 'Inheritance Parameters',
     description:
-      '<p>This card shows your selected inheritance pattern and segregation probability.</p><p>The <strong>Inheritance Score</strong> is the third key component of the final NCS score.</p>',
+      '<p>This card shows your selected inheritance pattern and segregation p-value.</p><p>The <strong>Inheritance Score</strong> is the third key component of the final NCS score.</p>',
   },
   {
     id: 'footer-links',
