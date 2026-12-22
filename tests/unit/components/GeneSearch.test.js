@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { shallowMount, flushPromises } from '@vue/test-utils';
+import { mount, shallowMount, flushPromises } from '@vue/test-utils';
+import { createVuetify } from 'vuetify';
+import * as components from 'vuetify/components';
 import GeneSearch from '@/components/GeneSearch.vue';
 
 const { push, fetchIndices } = vi.hoisted(() => ({
@@ -216,6 +218,45 @@ describe('Gene search', () => {
       params: { symbol: 'PKD1' },
     });
     wrapper.unmount();
+  });
+  describe('with the real autocomplete', () => {
+    const mountLive = async () => {
+      const wrapper = mount(GeneSearch, {
+        global: {
+          plugins: [createVuetify({ components })],
+          stubs: { RouterLink: true },
+        },
+      });
+      await flushPromises();
+      return wrapper;
+    };
+
+    it('submits typed text after the field loses focus', async () => {
+      const wrapper = await mountLive();
+      await wrapper.find('#gene-search-input').setValue('PKD1');
+      // Blurring a VAutocomplete emits an empty search string
+      wrapper
+        .findComponent(components.VAutocomplete)
+        .vm.$emit('update:search', '');
+      await flushPromises();
+      expect(wrapper.vm.filteredItems).toEqual([]);
+      await wrapper.find('form').trigger('submit');
+      expect(push).toHaveBeenCalledWith({
+        name: 'GeneView',
+        params: { symbol: 'PKD1' },
+      });
+      wrapper.unmount();
+    });
+
+    it('does not submit text the user cleared', async () => {
+      const wrapper = await mountLive();
+      await wrapper.find('#gene-search-input').setValue('PKD1');
+      wrapper.findComponent(components.VAutocomplete).vm.$emit('click:clear');
+      await flushPromises();
+      await wrapper.find('form').trigger('submit');
+      expect(push).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
   });
   it('reports a synchronous navigation failure', async () => {
     push.mockImplementationOnce(() => {

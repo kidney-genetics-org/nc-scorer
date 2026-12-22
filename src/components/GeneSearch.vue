@@ -12,6 +12,7 @@
       :loading="isLoading"
       variant="outlined"
       @update:search="onTextInput"
+      @click:clear="onClear"
       id="gene-search-input"
       clearable
       item-title="title"
@@ -65,10 +66,22 @@ export default {
 
     // Store the current filter text for manual filtering
     const filterText = ref('');
+    // VAutocomplete emits an empty search string on blur, which would discard
+    // text the user typed but never selected from the list. Keep the last
+    // non-empty value so "Look up gene" still has something to submit.
+    const submittableText = ref('');
 
     // Handle manual text input for filtering
     const onTextInput = (text) => {
-      filterText.value = text;
+      const typed = text ?? '';
+      filterText.value = typed;
+      if (typed) submittableText.value = typed;
+    };
+
+    // Clearing the field must also discard the retained text
+    const onClear = () => {
+      filterText.value = '';
+      submittableText.value = '';
     };
 
     // Match quality, best first. `auto-select-first` picks bucket 0, so an
@@ -190,7 +203,7 @@ export default {
 
     // Perform search
     const search = () => {
-      const input = searchQuery.value || filterText.value;
+      const input = searchQuery.value || submittableText.value;
       if (!input) return;
 
       try {
@@ -216,6 +229,7 @@ export default {
       isLoading,
       error,
       onTextInput,
+      onClear,
     };
   },
 };
