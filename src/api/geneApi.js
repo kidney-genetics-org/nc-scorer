@@ -39,8 +39,31 @@ export async function fetchHgncIndex() {
 }
 
 /**
- * Fetch both symbol and HGNC indices for gene search.
- * This function retrieves both indices in parallel and returns them together.
+ * Normalize an HGNC identifier to its canonical string form.
+ * @param {*} value - Raw identifier from the published data.
+ * @returns {string|null} The identifier as a string, or null when unusable.
+ */
+function normalizeHgncId(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? String(numeric) : null;
+}
+
+/**
+ * Fetch the symbol/HGNC pairings used by gene search.
+ *
+ * `symbols_index.json` and `hgnc_index.json` are sorted independently (symbols
+ * alphabetically, HGNC IDs numerically), so their positions cannot be paired -
+ * doing so mislabels almost every gene. `gene_info_summary.json` carries
+ * `symbol` and `hgncIdInt` on the same row, which is the only authoritative
+ * pairing, and `fetchAllGeneScores()` already downloads it, so the summary is
+ * requested through that function to share its cache entry instead of adding a
+ * second multi-megabyte download.
+ *
+ * `symbolsIndex` and `hgncIndex` are retained for callers that report index
+ * sizes. They are NOT positionally paired; use `combinedItems` or
+ * `hgncToSymbolMap` for any symbol/identifier association.
+ *
  * @param {Object} [options={}] - Options for fetching indices.
  * @param {boolean} [options.skipCache=false] - If true, bypasses cache.
  * @param {Object} [options.apiCache=null] - Optional API cache instance from useApiCache composable.
@@ -65,31 +88,38 @@ export async function fetchGeneSearchIndices(options = {}) {
   }
 
   try {
-    // Fetch both indices in parallel
-    const [symbolsIndex, hgncIndex] = await Promise.all([
-      fetchSymbolsIndex(),
-      fetchHgncIndex(),
-    ]);
+    // Reuse the gene score summary download (and its cache entry)
+    const { data } = await fetchAllGeneScores({ skipCache, apiCache });
+    const rows = Array.isArray(data) ? data : [];
 
-    // Create a mapping from HGNC ID to symbol
+    const symbolsIndex = [];
+    const hgncIndex = [];
     const hgncToSymbolMap = {};
-    hgncIndex.forEach((hgncItem, index) => {
-      // Assuming the indices are aligned (same order)
-      if (index < symbolsIndex.length) {
-        const symbol = symbolsIndex[index];
-        hgncToSymbolMap[hgncItem] = symbol;
-      }
-    });
+    const combinedItems = [];
 
-    // Create the combined list for autocomplete
-    const combinedItems = symbolsIndex.map((symbol, index) => {
-      const hgncId = index < hgncIndex.length ? hgncIndex[index] : null;
-      return {
+    for (const row of rows) {
+      const symbol = typeof row?.symbol === 'string' ? row.symbol.trim() : '';
+      if (!symbol) continue;
+
+      const hgncId = normalizeHgncId(row?.hgncIdInt);
+      combinedItems.push({
         symbol,
         hgncId,
         display: hgncId ? `${symbol} (HGNC:${hgncId})` : symbol,
-      };
-    });
+      });
+      if (hgncId !== null && !Object.hasOwn(hgncToSymbolMap, hgncId)) {
+        hgncToSymbolMap[hgncId] = symbol;
+      }
+    }
+
+    // The summary is not ordered; sort once so suggestions stay alphabetical.
+    combinedItems.sort((a, b) =>
+      a.symbol < b.symbol ? -1 : a.symbol > b.symbol ? 1 : 0,
+    );
+    for (const item of combinedItems) {
+      symbolsIndex.push(item.symbol);
+      if (item.hgncId !== null) hgncIndex.push(item.hgncId);
+    }
 
     const result = {
       symbolsIndex,
