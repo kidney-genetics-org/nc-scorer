@@ -59,8 +59,17 @@ export function useVariantPageSeo(variantData) {
     const variant = toValue(variantData);
     if (!variant) return {};
     
-    const gene = variant.gene || (route && route.params ? route.params.gene : '') || '';
-    const variantId = variant.id || variant.rsid || (route && route.params ? route.params.variant : '') || '';
+    // The variant and scoring routes carry :variantInput; there is no :gene or
+    // :variant parameter anywhere in src/router/index.js.
+    const params = (route && route.params) || {};
+    const routeVariant = Array.isArray(params.variantInput)
+      ? params.variantInput[0]
+      : params.variantInput;
+    const routeSymbol = Array.isArray(params.symbol)
+      ? params.symbol[0]
+      : params.symbol;
+    const gene = variant.gene || routeSymbol || '';
+    const variantId = variant.id || variant.rsid || routeVariant || '';
     
     const description = `Analysis of ${gene} variant ${variantId}. 
       ${variant.consequence ? `Consequence: ${variant.consequence}.` : ''} 
