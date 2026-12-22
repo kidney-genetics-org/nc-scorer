@@ -39,6 +39,34 @@ export async function fetchHgncIndex() {
 }
 
 /**
+ * Restore the canonical spelling of an open reading frame symbol.
+ *
+ * The published gene files are case-sensitive: `symbols/C9orf72.json` exists
+ * while `symbols/C9ORF72.json` is a 404. Every mixed-case symbol in the index
+ * (231 of 19,255) is an uncharacterised open reading frame, spelled
+ * `C<chromosome>orf<number>` with an optional trailing suffix letter (C9orf72,
+ * CXorf51A). No all-uppercase symbol in the index matches that shape and no two
+ * symbols differ only by case, so uppercasing and then restoring the single
+ * lowercase run is unambiguous while still accepting lowercase user input.
+ */
+const OPEN_READING_FRAME_PATTERN = /^C(\d+|X|Y)ORF(\d+[A-Z]*)$/;
+
+/**
+ * Normalize a gene symbol to the canonical case used by the published files.
+ * @param {*} symbol - The gene symbol as typed, selected or routed.
+ * @returns {string} The trimmed symbol in its canonical case.
+ */
+export function normalizeGeneSymbol(symbol) {
+  const upperCased = String(symbol ?? '')
+    .trim()
+    .toUpperCase();
+  return upperCased.replace(
+    OPEN_READING_FRAME_PATTERN,
+    (_match, chromosome, suffix) => `C${chromosome}orf${suffix}`,
+  );
+}
+
+/**
  * Normalize an HGNC identifier to its canonical string form.
  * @param {*} value - Raw identifier from the published data.
  * @returns {string|null} The identifier as a string, or null when unusable.
@@ -240,7 +268,7 @@ export async function fetchAllGeneScores(options = {}) {
  * @returns {Promise<Object>} The gene data with source information.
  */
 export async function fetchGeneDetails(symbol, options = {}) {
-  const normalizedSymbol = symbol.trim().toUpperCase();
+  const normalizedSymbol = normalizeGeneSymbol(symbol);
   const {
     retryState,
     onRetry,

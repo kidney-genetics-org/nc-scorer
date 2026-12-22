@@ -51,7 +51,7 @@
 import { ref, onMounted, computed } from 'vue';
 import { logService } from '@/services/logService';
 import { useRouter } from 'vue-router';
-import { fetchGeneSearchIndices } from '@/api/geneApi.js';
+import { fetchGeneSearchIndices, normalizeGeneSymbol } from '@/api/geneApi.js';
 
 export default {
   name: 'GeneSearch',
@@ -145,12 +145,14 @@ export default {
       // Check if it's a display format like "PKD1 (HGNC:9008)"
       const displayMatch = query.match(/^([A-Za-z0-9]+)\s+\(HGNC:[0-9]+\)$/);
       if (displayMatch) {
-        return displayMatch[1]; // Return the symbol part
+        // Return the symbol part in the case the published files use
+        return normalizeGeneSymbol(displayMatch[1]);
       }
 
       // Check if it's an HGNC ID with prefix
       if (query.startsWith('HGNC:')) {
         const hgncId = query.substring(5);
+        // Mapped symbols already carry the canonical case from the index
         return hgncToSymbolMap.value[hgncId] || query;
       }
 
@@ -159,8 +161,8 @@ export default {
         return hgncToSymbolMap.value[query] || query;
       }
 
-      // Otherwise, use as-is (likely a gene symbol)
-      return query;
+      // Otherwise treat it as a gene symbol in the published, case-sensitive case
+      return normalizeGeneSymbol(query);
     };
 
     // Perform search

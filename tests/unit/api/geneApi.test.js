@@ -192,6 +192,44 @@ describe('fetchGeneDetails', () => {
     );
   });
 
+  it.each([
+    ['C9orf72', 'C9orf72'],
+    ['c9orf72', 'C9orf72'],
+    ['C9ORF72', 'C9orf72'],
+    [' cxorf51a ', 'CXorf51A'],
+    ['C1orf43', 'C1orf43'],
+    ['PKD1', 'PKD1'],
+    [' pkd1 ', 'PKD1'],
+    ['COL4A5', 'COL4A5'],
+    ['ORF1AB', 'ORF1AB'],
+    ['C9ORFEUS', 'C9ORFEUS'],
+  ])(
+    'requests the canonical case of %j as %s',
+    async (input, canonicalSymbol) => {
+      axios.get.mockResolvedValueOnce({ data: { symbol: canonicalSymbol } });
+      await fetchGeneDetails(input);
+      expect(axios.get).toHaveBeenCalledWith(
+        `${geneApiConfig.geneDetailsBaseUrl}${canonicalSymbol}.json`,
+      );
+    },
+  );
+
+  it('keeps one cache entry for every spelling of a mixed-case symbol', async () => {
+    const apiCache = useApiCache();
+    axios.get.mockResolvedValue({ data: { symbol: 'C9orf72' } });
+    expect(
+      (await fetchGeneDetails('c9orf72', { apiCache })).source.fromCache,
+    ).toBe(false);
+    expect(
+      (await fetchGeneDetails('C9ORF72', { apiCache })).source.fromCache,
+    ).toBe(true);
+    expect(
+      (await fetchGeneDetails('C9orf72', { apiCache })).source.fromCache,
+    ).toBe(true);
+    expect(axios.get).toHaveBeenCalledTimes(1);
+    expect(apiCache.stats.value.itemCount).toBe(1);
+  });
+
   it('encodes the symbol as one URL segment', async () => {
     axios.get.mockResolvedValueOnce({ data: {} });
     await fetchGeneDetails('../other?x=y#fragment');

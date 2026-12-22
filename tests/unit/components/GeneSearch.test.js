@@ -7,7 +7,10 @@ const { push, fetchIndices } = vi.hoisted(() => ({
   fetchIndices: vi.fn(),
 }));
 vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }));
-vi.mock('@/api/geneApi', () => ({ fetchGeneSearchIndices: fetchIndices }));
+vi.mock('@/api/geneApi', async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchGeneSearchIndices: fetchIndices,
+}));
 const render = () =>
   shallowMount(GeneSearch, {
     global: {
@@ -24,15 +27,16 @@ describe('Gene search', () => {
   beforeEach(() => {
     push.mockReset();
     fetchIndices.mockResolvedValue({
-      hgncToSymbolMap: { 9008: 'PKD1' },
+      hgncToSymbolMap: { 9008: 'PKD1', 28337: 'C9orf72' },
       combinedItems: [
         { symbol: 'PKD1', hgncId: 9008, display: 'PKD1 (HGNC:9008)' },
         { symbol: 'PKD2', hgncId: 9009, display: 'PKD2 (HGNC:9009)' },
         { symbol: 'CEP290', hgncId: 29021, display: 'Centrosomal protein 290' },
+        { symbol: 'C9orf72', hgncId: 28337, display: 'C9orf72 (HGNC:28337)' },
         {},
       ],
-      symbolsIndex: ['PKD1', 'PKD2', 'CEP290'],
-      hgncIndex: ['9008', '9009', '29021'],
+      symbolsIndex: ['PKD1', 'PKD2', 'CEP290', 'C9orf72'],
+      hgncIndex: ['9008', '9009', '29021', '28337'],
     });
   });
   it('submits a typed symbol without requiring selection from the remote index', async () => {
@@ -70,6 +74,27 @@ describe('Gene search', () => {
     expect(push).toHaveBeenCalledWith({ name: 'GeneView', params: { symbol } });
     wrapper.unmount();
   });
+  it.each([
+    ['c9orf72', 'C9orf72'],
+    ['C9ORF72', 'C9orf72'],
+    ['C9orf72', 'C9orf72'],
+    ['28337', 'C9orf72'],
+    ['HGNC:28337', 'C9orf72'],
+    ['C9orf72 (HGNC:28337)', 'C9orf72'],
+  ])(
+    'navigates to the case-sensitive gene page for %j',
+    async (input, symbol) => {
+      const wrapper = render();
+      await flushPromises();
+      wrapper.vm.searchQuery = input;
+      await wrapper.find('form').trigger('submit');
+      expect(push).toHaveBeenCalledWith({
+        name: 'GeneView',
+        params: { symbol },
+      });
+      wrapper.unmount();
+    },
+  );
   it('filters suggestions by symbol, identifier and display name', async () => {
     const wrapper = render();
     await flushPromises();
