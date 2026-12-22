@@ -26,6 +26,28 @@ it('makes weighted contributions visible without hover or another card', () => {
   wrapper.unmount();
 });
 
+it('does not round a moderate score up to the high-priority boundary', () => {
+  // 0.75 x 4 + 0.75 x 4 + 0.4983 x 2 = 6.9966, which used to display as 7.00.
+  const wrapper = mountWithPlugins(CombinedScoreCard, {
+    props: { geneScore: 0.75, variantScore: 0.75, inheritanceScore: 0.4983 },
+  });
+  expect(wrapper.find('.score-value').text()).toContain('6.99');
+  expect(wrapper.find('.score-value').text()).not.toContain('7.00');
+  expect(wrapper.text()).toContain('Moderate Priority');
+  wrapper.unmount();
+});
+
+it('treats a mathematically exact 7 as high priority despite float drift', () => {
+  // 0.59 x 4 + 1 x 4 + 0.32 x 2 evaluates to 6.999999999999999.
+  const wrapper = mountWithPlugins(CombinedScoreCard, {
+    props: { geneScore: 0.59, variantScore: 1, inheritanceScore: 0.32 },
+  });
+  expect(wrapper.vm.combinedScore).toBe(7);
+  expect(wrapper.find('.score-value').text()).toContain('7.00');
+  expect(wrapper.text()).toContain('High Priority');
+  wrapper.unmount();
+});
+
 it('describes prioritization contributions without inferring pathogenicity from the score', () => {
   const wrapper = mountWithPlugins(CombinedScoreCard, {
     props: { geneScore: 0.9, variantScore: 0.8, inheritanceScore: 0.8 },

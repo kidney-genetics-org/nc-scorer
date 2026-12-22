@@ -7,6 +7,15 @@ import {
   noSegregationPatterns,
   missingSegregationPenalty,
 } from '@/config/inheritanceConfig.js';
+import { scoreInterpretationConfig } from '@/config/scoreInterpretationConfig.js';
+
+/**
+ * Smallest score difference treated as real evidence. The weighted 4/4/2 sum is
+ * exact in decimal but not in binary floating point: gene 0.59, variant 1 and
+ * inheritance 0.32 produce 6.999999999999999 instead of 7, which would read as
+ * Moderate Priority.
+ */
+const SCORE_SNAP_DECIMALS = 9; // a tolerance of 1e-9
 
 /**
  * Computes the final genetic variant score based on a base inheritance score and a segregation p-value.
@@ -137,6 +146,67 @@ export function calculateNCS(geneScore, variantScore, inheritanceScore) {
   }
   // Formula: (Gene × 4 + Variant × 4 + Inheritance × 2)
   return geneScore * 4 + variantScore * 4 + inheritanceScore * 2;
+}
+
+/**
+ * Removes floating-point drift from a combined score before it is compared with
+ * a tier boundary or rounded for display.
+ *
+ * @param {number} score - Combined score (0-10 range)
+ * @returns {number} - The score snapped to SCORE_SNAP_DECIMALS decimals
+ */
+export function snapScore(score) {
+  if (!Number.isFinite(score)) return score;
+  const factor = 10 ** SCORE_SNAP_DECIMALS;
+  return Math.round(score * factor) / factor;
+}
+
+/**
+ * Resolves the configured priority tier for a combined score.
+ * Boundaries stay as configured: [0, 3) Low, [3, 7) Moderate, [7, 10] High.
+ *
+ * @param {number} score - Combined score (0-10 range)
+ * @returns {{min: number, max: number, label: string, color: string}} - Tier
+ */
+export function resolveScoreTier(score) {
+  const { ranges } = scoreInterpretationConfig;
+  const snapped = snapScore(score);
+  const lastIndex = ranges.length - 1;
+  return (
+    ranges.find(
+      (range, index) =>
+        snapped >= range.min && (snapped < range.max || index === lastIndex),
+    ) ?? ranges[0]
+  );
+}
+
+/**
+ * Formats a combined score so the number shown cannot contradict the tier label
+ * shown beside it. Rounding to two decimals alone reports 6.9966 as "7.00"
+ * next to "Moderate Priority"; the value is truncated towards its own tier
+ * instead of rounded across the boundary.
+ *
+ * @param {number} score - Combined score (0-10 range)
+ * @param {number} [round] - Decimal places, defaulting to the configured value
+ * @returns {string} - Formatted score, or '' when no score is available
+ */
+export function formatScoreForTier(
+  score,
+  round = scoreInterpretationConfig.standardRounding,
+) {
+  if (!Number.isFinite(score)) return '';
+  const { ranges } = scoreInterpretationConfig;
+  const snapped = snapScore(score);
+  const tier = resolveScoreTier(snapped);
+  const factor = 10 ** round;
+  let shown = Math.round(snapped * factor) / factor;
+  if (tier !== ranges[ranges.length - 1] && shown >= tier.max) {
+    shown = Math.floor(snapped * factor) / factor;
+  }
+  if (shown < tier.min) {
+    shown = Math.ceil(snapped * factor) / factor;
+  }
+  return shown.toFixed(round);
 }
 
 /**

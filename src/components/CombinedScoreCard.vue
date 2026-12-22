@@ -58,8 +58,12 @@
 import { computed } from 'vue';
 import ScoreInterpretationGuide from '@/components/ScoreInterpretationGuide.vue';
 import { formatValue } from '@/utils/format';
-import { scoreInterpretationConfig } from '@/config/scoreInterpretationConfig';
-import { calculateNCS } from '@/utils/scoringUtils.js';
+import {
+  calculateNCS,
+  formatScoreForTier,
+  resolveScoreTier,
+  snapScore,
+} from '@/utils/scoringUtils.js';
 
 export default {
   name: 'CombinedScoreCard',
@@ -89,18 +93,25 @@ export default {
     // Compute the combined (final) score.
     // The final score = geneScore * 4 + variantScore * 4 + inheritanceScore * 2.
     // Since each component is on a 0–1 scale, the maximum is 4+4+2 = 10.
-    const combinedScore = computed(() => {
-      return calculateNCS(
-        props.geneScore,
-        props.variantScore,
-        props.inheritanceScore,
-      );
-    });
+    // Snapped so that float drift in the weighted sum cannot move an exact
+    // boundary score into the tier below it.
+    const combinedScore = computed(() =>
+      snapScore(
+        calculateNCS(
+          props.geneScore,
+          props.variantScore,
+          props.inheritanceScore,
+        ),
+      ),
+    );
 
-    // Format the combined score to two decimals.
-    const combinedScoreFormatted = computed(() => {
-      return formatValue(combinedScore.value, { format: 'number', round: 2 });
-    });
+    // The tier that labels the score, and the number shown for it. Both come
+    // from the same helper so the value can never contradict the label.
+    const scoreTier = computed(() => resolveScoreTier(combinedScore.value));
+
+    const combinedScoreFormatted = computed(() =>
+      formatScoreForTier(combinedScore.value),
+    );
 
     // Calculate weighted scores for each component
     const weightedGeneScore = computed(() => {
@@ -137,28 +148,11 @@ export default {
       });
     });
 
-    // Determine score color based on value ranges
-    const scoreColor = computed(() => {
-      const score = combinedScore.value;
-      const ranges = scoreInterpretationConfig.ranges;
-
-      if (score >= ranges[2].min) {
-        return ranges[2].color; // High priority color
-      } else if (score >= ranges[1].min) {
-        return ranges[1].color; // Moderate priority color
-      } else {
-        return ranges[0].color; // Low priority color
-      }
-    });
+    // Determine score color and label from the resolved tier
+    const scoreColor = computed(() => scoreTier.value.color);
 
     // Determine the interpretation label (e.g., "High Priority")
-    const interpretation = computed(() => {
-      const score = combinedScore.value;
-      const ranges = scoreInterpretationConfig.ranges;
-      if (score >= ranges[2].min) return ranges[2].label;
-      if (score >= ranges[1].min) return ranges[1].label;
-      return ranges[0].label;
-    });
+    const interpretation = computed(() => scoreTier.value.label);
 
     const dynamicSummary = computed(() => {
       // Create an array of score components with their weighted values and explanations
