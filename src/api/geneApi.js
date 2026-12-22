@@ -169,17 +169,6 @@ export async function fetchGeneSearchIndices(options = {}) {
 }
 
 /**
- * Fetch detailed gene data for a given symbol.
- * @param {string} symbol - The gene symbol.
- * @param {Object} [options={}] - Options for fetching gene details.
- * @param {Object} [options.retryState] - State for tracking retries.
- * @param {Function} [options.onRetry] - Callback on retry.
- * @param {Function} [options.onSuccess] - Callback on success.
- * @param {boolean} [options.skipCache=false] - If true, bypasses cache.
- * @param {number} [options.cacheTTL] - Cache time to live in ms.
- * @returns {Promise<Object>} The gene data with source information.
- */
-/**
  * Fetch all gene scores from the summary JSON file.
  * @param {Object} [options={}] - Options for fetching gene scores.
  * @param {Object} [options.retryState] - State for tracking retries.
