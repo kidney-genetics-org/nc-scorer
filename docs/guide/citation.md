@@ -32,9 +32,9 @@ The methodology, machine learning models (N-GS and N-VS), and clinical validatio
 To cite the specific version of the **NC-Scorer web application** used for data analysis and scoring:
 
 > Rank N, Lukassen S, Anderegg MA, Eckardt KU, Halbritter JP, Popp B.\
-> **NC-Scorer: Nephro Candidate Score Web Application and Framework (v3.7.3).**\
+> **NC-Scorer: Nephro Candidate Score Web Application and Framework (v3.8.0).**\
 > GitHub Release / Zenodo.\
-> Release Tag: [v3.7.3](https://github.com/kidney-genetics-org/nc-scorer/releases/tag/v3.7.3)\
+> Release Tag: [v3.8.0](https://github.com/kidney-genetics-org/nc-scorer/releases/tag/v3.8.0)\
 > URL: [https://nc-scorer.kidney-genetics.org/](https://nc-scorer.kidney-genetics.org/)
 
 ### BibTeX
@@ -43,9 +43,9 @@ To cite the specific version of the **NC-Scorer web application** used for data 
 @software{nc_scorer_v3_7_0,
   author       = {Rank, Nina and Lukassen, S{\"o}ren and Anderegg, Manuel A. and Eckardt, Kai-Uwe and Halbritter, Jan P. and Popp, Bernt},
   title        = {NC-Scorer: Automated Variant Prioritization in Suspected Genetic Kidney Disease},
-  version      = {v3.7.3},
+  version      = {v3.8.0},
   year         = {2026},
-  howpublished = {\url{https://github.com/kidney-genetics-org/nc-scorer/releases/tag/v3.7.3}},
+  howpublished = {\url{https://github.com/kidney-genetics-org/nc-scorer/releases/tag/v3.8.0}},
   url          = {https://nc-scorer.kidney-genetics.org/},
   publisher    = {GitHub / Zenodo},
   license      = {MIT}

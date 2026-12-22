@@ -10,7 +10,7 @@ abstract: >-
   (CKDu). It combines a machine learning-based Nephro Gene Score (N-GS), a
   Nephro Variant Score (N-VS), and a heuristic Inheritance Score into a unified
   Nephro Candidate Score (NCS) on a 0-10 scale.
-version: 3.7.3
+version: 3.8.0
 date-released: '2026-12-22'
 url: 'https://nc-scorer.kidney-genetics.org/'
 repository-code: 'https://github.com/kidney-genetics-org/nc-scorer'
@@ -20,8 +20,8 @@ identifiers:
     value: '10.1101/2025.09.29.25336840'
     description: 'Primary research preprint on medRxiv'
   - type: url
-    value: 'https://github.com/kidney-genetics-org/nc-scorer/releases/tag/v3.7.3'
-    description: 'NC-Scorer v3.7.3 software release'
+    value: 'https://github.com/kidney-genetics-org/nc-scorer/releases/tag/v3.8.0'
+    description: 'NC-Scorer v3.8.0 software release'
   - type: url
     value: 'https://github.com/kidney-genetics-org/nc-scorer'
     description: 'NC-Scorer web application and CLI repository'

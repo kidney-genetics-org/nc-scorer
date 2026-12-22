@@ -1,3 +1,25 @@
+# [3.8.0](https://github.com/kidney-genetics-org/nc-scorer/compare/v3.7.3...v3.8.0) (2026-12-22)
+
+
+### Bug Fixes
+
+* **api:** let a caller cancel a gene request it is waiting on ([b4a5dea](https://github.com/kidney-genetics-org/nc-scorer/commit/b4a5deaa5eb9e1eda1168ba5202e1f41354a7290))
+* **api:** merge gene request cancellation ([6179c0d](https://github.com/kidney-genetics-org/nc-scorer/commit/6179c0d99c1108d0b7edbef4acc81f722b858fb5))
+* enable checkJs, make gene requests cancellable, and pre-render gene routes ([#137](https://github.com/kidney-genetics-org/nc-scorer/issues/137)) ([71349fc](https://github.com/kidney-genetics-org/nc-scorer/commit/71349fcae58746245d4bdc116c98b3a326d6dd32))
+* **release:** commit the docs the version sync rewrites ([25442f0](https://github.com/kidney-genetics-org/nc-scorer/commit/25442f0559e5fa2223a35049c3f779a245eb8e4a))
+* **types:** type the gene cancellation error as an API error ([a3fd572](https://github.com/kidney-genetics-org/nc-scorer/commit/a3fd5728942d8a10bc65ac79c3869ad56e9084e5))
+
+
+### Features
+
+* **seo:** merge gene page pre-rendering ([31d4844](https://github.com/kidney-genetics-org/nc-scorer/commit/31d484426802d4ea178c266fe7576722bf0da675))
+* **seo:** pre-render an HTML entry point for every gene symbol ([8a9d1ca](https://github.com/kidney-genetics-org/nc-scorer/commit/8a9d1cad94de7fed2519963f2ff62788f093cbca))
+
+
+### Performance Improvements
+
+* **batch:** abort gene requests when a run is cancelled ([3d561c6](https://github.com/kidney-genetics-org/nc-scorer/commit/3d561c690b275d24b16614c828087e21d0d4d8f1))
+
 ## [3.7.3](https://github.com/kidney-genetics-org/nc-scorer/compare/v3.7.2...v3.7.3) (2026-12-22)
 
 
