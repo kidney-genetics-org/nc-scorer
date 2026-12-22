@@ -22,11 +22,7 @@ export function mountWithPlugins(component, options = {}) {
   return mount(component, {
     global: {
       ...global,
-      plugins: [
-        vuetify,
-        pinia,
-        ...(global.plugins || []),
-      ],
+      plugins: [vuetify, pinia, ...(global.plugins || [])],
       stubs: {
         ...(global.stubs || {}),
       },

@@ -1,5 +1,4 @@
 // tests/unit/composables/useApiCache.test.js
-/* global window, sessionStorage */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createApp, ref } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
@@ -97,7 +96,7 @@ describe('API Cache Composable (useApiCache.js)', () => {
     it.each(['null', '[]', '42', '"invalid"'])(
       'recovers from a valid JSON value with an invalid cache shape: %s',
       (stored) => {
-        sessionStorage.setItem('nc-scorer-api-cache-v2', stored);
+        sessionStorage.setItem('nc-scorer-api-cache-v3', stored);
         const apiCache = useApiCache();
         apiCache.setCachedItem('gene-PKD1', { symbol: 'PKD1' });
         expect(apiCache.getCachedItem('gene-PKD1').data).toEqual({
@@ -107,9 +106,42 @@ describe('API Cache Composable (useApiCache.js)', () => {
       },
     );
 
+    it('evicts a persisted copy when a key becomes memory-only', () => {
+      const apiCache = useApiCache();
+      apiCache.setCachedItem('gene-search-indices', { v: 'persisted' });
+      expect(sessionStorage.getItem('nc-scorer-api-cache-v3')).toContain(
+        'persisted',
+      );
+      apiCache.setCachedItem(
+        'gene-search-indices',
+        { v: 'memory' },
+        undefined,
+        { persist: false },
+      );
+      // The new value must win: leaving the old row behind would let the next
+      // page load resurrect data the fix was meant to replace.
+      const stored = sessionStorage.getItem('nc-scorer-api-cache-v3') ?? '';
+      expect(stored).not.toContain('persisted');
+      expect(stored).not.toContain('memory');
+      expect(apiCache.getCachedItem('gene-search-indices').data).toEqual({
+        v: 'memory',
+      });
+    });
+
+    it('persists a key again once it is no longer memory-only', () => {
+      const apiCache = useApiCache();
+      apiCache.setCachedItem('gene-x', { v: 'memory' }, undefined, {
+        persist: false,
+      });
+      apiCache.setCachedItem('gene-x', { v: 'persisted' });
+      expect(sessionStorage.getItem('nc-scorer-api-cache-v3')).toContain(
+        'persisted',
+      );
+    });
+
     it('ignores corrupt and expired persisted entries', () => {
       sessionStorage.setItem(
-        'nc-scorer-api-cache-v2',
+        'nc-scorer-api-cache-v3',
         JSON.stringify({
           'gene-broken': { data: { symbol: 'wrong' } },
           'gene-expired': { data: {}, cached: 1, expires: 2 },
@@ -182,7 +214,7 @@ describe('API Cache Composable (useApiCache.js)', () => {
       apiCache.setCachedItem('variant-1', { id: 'var1' }, 60000);
 
       const rawStorage = window.sessionStorage.getItem(
-        'nc-scorer-api-cache-v2',
+        'nc-scorer-api-cache-v3',
       );
       expect(rawStorage).toBeDefined();
       const parsed = JSON.parse(rawStorage);

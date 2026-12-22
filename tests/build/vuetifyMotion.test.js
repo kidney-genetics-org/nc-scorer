@@ -5,9 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { vuetifyMotionPlugin } from '../../scripts/vuetify-motion.js';
 
 const require = createRequire(import.meta.url);
-const filename = require.resolve(
-  'vuetify/lib/components/VResponsive/VResponsive.css',
-);
+const filename =
+  require.resolve('vuetify/lib/components/VResponsive/VResponsive.css');
 const upstream = readFileSync(filename, 'utf8');
 const transition = /transition:\s*[^;]+;/g;
 

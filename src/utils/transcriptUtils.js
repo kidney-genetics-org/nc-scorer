@@ -25,7 +25,11 @@ export function prioritizeTranscript(transcripts) {
 
   // First try to find MANE Select transcripts
   const maneSelectTranscripts = transcripts.filter(
-    (tc) => tc.mane && (typeof tc.mane === 'string' ? tc.mane.includes('MANE') : Boolean(tc.mane))
+    (tc) =>
+      tc.mane &&
+      (typeof tc.mane === 'string'
+        ? tc.mane.includes('MANE')
+        : Boolean(tc.mane)),
   );
 
   // If we have MANE Select transcripts, prioritize by impact
@@ -47,7 +51,7 @@ export function prioritizeTranscript(transcripts) {
 
 /**
  * Formats transcript options for display in dropdown
- * 
+ *
  * @param {Array} transcripts - Array of transcript consequences from variant annotation
  * @returns {Array} - Array of formatted dropdown items with title, value, and metadata
  */
@@ -56,17 +60,22 @@ export function formatTranscriptOptions(transcripts) {
     return [];
   }
 
-  return transcripts.map(transcript => {
-    const isMANE = Boolean(transcript.mane && (typeof transcript.mane === 'string' ? transcript.mane.includes('MANE') : Boolean(transcript.mane)));
+  return transcripts.map((transcript) => {
+    const isMANE = Boolean(
+      transcript.mane &&
+      (typeof transcript.mane === 'string'
+        ? transcript.mane.includes('MANE')
+        : Boolean(transcript.mane)),
+    );
     const geneSymbol = transcript.gene_symbol || '';
     const impact = transcript.impact || '';
-    
+
     return {
       title: `${transcript.transcript_id}${geneSymbol ? ` (${geneSymbol})` : ''}${isMANE ? ' ★' : ''}`,
       value: transcript.transcript_id,
       mane: isMANE,
       impact: impact,
-      gene: geneSymbol
+      gene: geneSymbol,
     };
   });
 }

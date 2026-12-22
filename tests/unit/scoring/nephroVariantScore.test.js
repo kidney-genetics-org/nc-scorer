@@ -26,7 +26,10 @@ describe('Nephro Candidate Score (NCS) - Mathematical Engine', () => {
       expect(calculateNCS(0.5, 0.5, 0.5)).toBe(5.0);
 
       // Asymmetric scores
-      expect(calculateNCS(0.8, 0.6, 0.4)).toBeCloseTo(0.8 * 4 + 0.6 * 4 + 0.4 * 2, 6);
+      expect(calculateNCS(0.8, 0.6, 0.4)).toBeCloseTo(
+        0.8 * 4 + 0.6 * 4 + 0.4 * 2,
+        6,
+      );
     });
 
     it('returns 0 when any input is NaN (MAT-01 guard)', () => {
@@ -52,13 +55,33 @@ describe('Nephro Candidate Score (NCS) - Mathematical Engine', () => {
   });
 
   describe('calculateInheritanceScore', () => {
-    it('applies base scores accurately for all supported patterns', () => {
-      for (const [pattern, expectedBase] of Object.entries(baseScores)) {
-        // Without segregation penalty (p-value = 1.0)
-        const score = calculateInheritanceScore(pattern, 1.0);
-        expect(score).toBeCloseTo(expectedBase, 6);
-      }
+    // Literal expectations: reading the expected value out of baseScores would
+    // compare the configuration with itself and pin nothing.
+    const expectedBaseScores = [
+      ['Denovo', 0.95],
+      ['Homozygous recessive', 0.8],
+      ['Compound heterozygous (confirmed)', 0.8],
+      ['X-linked recessive', 0.7],
+      ['X-linked dominant', 0.5],
+      ['Inherited dominant', 0.4],
+      ['Compound heterozygous (suspected)', 0.4],
+      ['Unknown', 0.1],
+    ];
+
+    it('configures the documented base score for every supported pattern', () => {
+      expect(Object.entries(baseScores)).toEqual(expectedBaseScores);
     });
+
+    it.each(expectedBaseScores)(
+      'scores %s at its base value without segregation evidence',
+      (pattern, expectedBase) => {
+        // p-value of 1.0 adds no evidence, so the base score stands alone.
+        expect(calculateInheritanceScore(pattern, 1.0)).toBeCloseTo(
+          expectedBase,
+          6,
+        );
+      },
+    );
 
     it('defaults to base score 0.1 for unrecognized inheritance patterns', () => {
       const score = calculateInheritanceScore('NonExistentPattern', 1.0);
@@ -82,26 +105,43 @@ describe('Nephro Candidate Score (NCS) - Mathematical Engine', () => {
       expect(noSegregationPatterns.includes(pattern)).toBe(false);
 
       const penalizedScoreNull = calculateInheritanceScore(pattern, null);
-      expect(penalizedScoreNull).toBeCloseTo(0.4 * missingSegregationPenalty, 6);
+      expect(penalizedScoreNull).toBeCloseTo(
+        0.4 * missingSegregationPenalty,
+        6,
+      );
 
       const penalizedScoreEmpty = calculateInheritanceScore(pattern, '');
-      expect(penalizedScoreEmpty).toBeCloseTo(0.4 * missingSegregationPenalty, 6);
+      expect(penalizedScoreEmpty).toBeCloseTo(
+        0.4 * missingSegregationPenalty,
+        6,
+      );
 
-      const penalizedScoreUndefined = calculateInheritanceScore(pattern, undefined);
-      expect(penalizedScoreUndefined).toBeCloseTo(0.4 * missingSegregationPenalty, 6);
+      const penalizedScoreUndefined = calculateInheritanceScore(
+        pattern,
+        undefined,
+      );
+      expect(penalizedScoreUndefined).toBeCloseTo(
+        0.4 * missingSegregationPenalty,
+        6,
+      );
     });
 
-    it('does NOT apply penalty for patterns in noSegregationPatterns', () => {
-      for (const pattern of noSegregationPatterns) {
-        const baseScore = baseScores[pattern] ?? 0.1;
-        const score = calculateInheritanceScore(pattern, null);
-        expect(score).toBeCloseTo(baseScore, 6);
-      }
+    it.each([
+      ['Denovo', 0.95],
+      ['Unknown', 0.1],
+      ['Compound heterozygous (suspected)', 0.4],
+    ])('does NOT apply the missing-data penalty to %s', (pattern, expected) => {
+      expect(noSegregationPatterns).toContain(pattern);
+      expect(calculateInheritanceScore(pattern, null)).toBeCloseTo(expected, 6);
     });
 
     it('throws error when p-value or base score are out of [0, 1] range', () => {
-      expect(() => calculateInheritanceScore('Inherited dominant', -0.1)).toThrow();
-      expect(() => calculateInheritanceScore('Inherited dominant', 1.5)).toThrow();
+      expect(() =>
+        calculateInheritanceScore('Inherited dominant', -0.1),
+      ).toThrow();
+      expect(() =>
+        calculateInheritanceScore('Inherited dominant', 1.5),
+      ).toThrow();
     });
   });
 
@@ -133,30 +173,84 @@ describe('Nephro Candidate Score (NCS) - Mathematical Engine', () => {
       const ranges = scoreInterpretationConfig.ranges;
       expect(ranges).toHaveLength(3);
 
-      expect(ranges[0]).toEqual({ min: 0, max: 3, label: 'Low Priority', color: '#757575' });
-      expect(ranges[1]).toEqual({ min: 3, max: 7, label: 'Moderate Priority', color: '#FF8F00' });
-      expect(ranges[2]).toEqual({ min: 7, max: 10, label: 'High Priority', color: '#E53935' });
+      expect(ranges[0]).toEqual({
+        min: 0,
+        max: 3,
+        label: 'Low Priority',
+        color: '#757575',
+      });
+      expect(ranges[1]).toEqual({
+        min: 3,
+        max: 7,
+        label: 'Moderate Priority',
+        color: '#FF8F00',
+      });
+      expect(ranges[2]).toEqual({
+        min: 7,
+        max: 10,
+        label: 'High Priority',
+        color: '#E53935',
+      });
     });
 
     it('verifies standard rounding configuration is 2', () => {
       expect(scoreInterpretationConfig.standardRounding).toBe(2);
     });
+
+    it('pins the segregation transformation parameters', () => {
+      expect(scoringParameters.gamma).toBe(0.001);
+      expect(scoringParameters.epsilon).toBe(1e-10);
+      expect(missingSegregationPenalty).toBe(0.8);
+    });
+  });
+
+  describe('Variable Assignment Defaults', () => {
+    const variables = variableConfig.variables;
+
+    it('fills missing gnomAD frequencies with zero like the training pipeline', () => {
+      // variant_score/training/raw/fill_missing_methods_2024-04-08.csv.gz lists
+      // gnomADe_AF and gnomADg_AF as "zero" for logReg; only CADD, SpliceAI and
+      // IMPACT use "median". An absent gnomAD record means the variant was not
+      // observed, which is a frequency of zero, not the training-set median.
+      expect(variables['colocated_variants.*.frequencies.*.gnomade']).toBe(
+        'max:gnomade_variant|default:0',
+      );
+      expect(variables['colocated_variants.*.frequencies.*.gnomadg']).toBe(
+        'max:gnomadg_variant|default:0',
+      );
+    });
+
+    it('keeps the training median as the CADD default', () => {
+      expect(variables['transcript_consequences.*.cadd_phred']).toBe(
+        'max:cadd_phred_variant|default:7.226',
+      );
+    });
+
+    it('keeps the documented consequence and impact defaults', () => {
+      expect(
+        variables['transcript_consequences.*.consequence_terms'].default,
+      ).toEqual([]);
+      expect(variables['transcript_consequences.*.impact'].default).toEqual([
+        'LOW',
+      ]);
+    });
   });
 
   describe('Formula Config Logistic Regression Evaluation', () => {
-    const formulaStr = formulaConfig.formulas.annotationLevel[0].nephro_variant_score;
+    const formulaStr =
+      formulaConfig.formulas.annotationLevel[0].nephro_variant_score;
 
     function evaluateFormula(variables) {
       const keys = Object.keys(variables);
       const values = Object.values(variables);
-      // eslint-disable-next-line no-new-func
       const fn = new Function(...keys, `return ${formulaStr}`);
       return fn(...values);
     }
 
+    // The defaults configured in variable_assignment_config.json.
     const defaultVariables = {
-      gnomade_variant: 1.626e-05,
-      gnomadg_variant: 5.256e-05,
+      gnomade_variant: 0,
+      gnomadg_variant: 0,
       consequence_terms_variant: ['missense_variant'],
       cadd_phred_variant: 7.226,
       impact_variant: ['LOW'],
@@ -195,8 +289,8 @@ describe('Nephro Candidate Score (NCS) - Mathematical Engine', () => {
     it('handles scientific notation allele frequencies accurately', () => {
       const rareVariant = {
         ...defaultVariables,
-        gnomade_variant: 1.626e-05,
-        gnomadg_variant: 5.256e-05,
+        gnomade_variant: 1.626e-5,
+        gnomadg_variant: 5.256e-5,
       };
       const score = evaluateFormula(rareVariant);
       expect(Number.isFinite(score)).toBe(true);
@@ -212,9 +306,15 @@ describe('Nephro Candidate Score (NCS) - Mathematical Engine', () => {
       };
 
       const scoreHigh = evaluateFormula({ ...base, impact_variant: ['HIGH'] });
-      const scoreMod = evaluateFormula({ ...base, impact_variant: ['MODERATE'] });
+      const scoreMod = evaluateFormula({
+        ...base,
+        impact_variant: ['MODERATE'],
+      });
       const scoreLow = evaluateFormula({ ...base, impact_variant: ['LOW'] });
-      const scoreModifier = evaluateFormula({ ...base, impact_variant: ['MODIFIER'] });
+      const scoreModifier = evaluateFormula({
+        ...base,
+        impact_variant: ['MODIFIER'],
+      });
 
       expect(scoreHigh).toBeGreaterThan(scoreMod);
       expect(scoreMod).toBeGreaterThan(scoreLow);

@@ -1,5 +1,4 @@
 // tests/unit/components/PreprintBanner.test.js
-/* global localStorage, DOMException */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mountWithPlugins } from '../../utils/testUtils.js';
 import PreprintBanner from '@/components/PreprintBanner.vue';

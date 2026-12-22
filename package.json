@@ -2,6 +2,10 @@
   "name": "nc-scorer",
   "version": "3.7.2",
   "private": true,
+  "engines": {
+    "node": ">=22.14.0",
+    "npm": ">=10.0.0"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,18 +16,20 @@
     "move:docs": "shx mkdir -p dist/docs && shx cp -r docs/.vitepress/dist/* dist/docs/",
     "preview": "vite preview",
     "preview:docs": "vitepress preview docs",
-    "lint": "eslint src",
-    "lint:fix": "eslint src --fix",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest",
     "test:run": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "validate": "npm run lint && npm run typecheck && npm run test:run && npm run build",
+    "validate": "npm run lint && npm run format:check && npm run typecheck && npm run test:run && npm run build",
     "semantic-release": "semantic-release",
     "version": "node scripts/sync-citation-version.js",
     "commit": "git-cz",
-    "prepare": "husky install"
+    "prepare": "husky || true",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "config": {
     "commitizen": {
@@ -42,8 +48,8 @@
     "@mdi/js": "^7.4.47",
     "@unhead/vue": "^3.4.3",
     "axios": "^1.21.1",
+    "driver.js": "^1.14.0",
     "pinia": "^3.0.4",
-    "shepherd.js": "^16.0.0",
     "variant-linker": "^4.0.0",
     "vue": "^3.5.45",
     "vue-router": "^4.5.0",

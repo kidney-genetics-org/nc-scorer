@@ -16,8 +16,10 @@ class IntersectionObserverMock {
   unobserve() {}
   disconnect() {}
 }
-global.IntersectionObserver = global.IntersectionObserver || IntersectionObserverMock;
-window.IntersectionObserver = window.IntersectionObserver || IntersectionObserverMock;
+global.IntersectionObserver =
+  global.IntersectionObserver || IntersectionObserverMock;
+window.IntersectionObserver =
+  window.IntersectionObserver || IntersectionObserverMock;
 
 // happy-dom has no visualViewport; Vuetify >=3.10 overlays reference the bare global
 globalThis.visualViewport ??= window.visualViewport ?? null;

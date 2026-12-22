@@ -202,7 +202,10 @@ describe('ScoringView View (ScoringView.vue)', () => {
     await wrapper.vm.$nextTick();
     expect(wrapper.vm.combinedScoreAvailable).toBe(true);
     wrapper.vm.downloadResults();
-    expect(exportUtils.generateCSV.mock.calls[0][1][4]).toBe('0.00');
+    const [headers, data] = exportUtils.generateCSV.mock.calls[0];
+    expect(data[headers.indexOf('NCS_Combined_Score')]).toBe(0);
+    expect(data[headers.indexOf('Gene_Score')]).toBe(0);
+    expect(data[headers.indexOf('NCS_Tier')]).toBe('Low Priority');
     wrapper.unmount();
   });
 
@@ -492,4 +495,194 @@ describe('ScoringView View (ScoringView.vue)', () => {
       },
     });
   });
+
+  it('refuses a compound assessment whose two variants are in different genes', async () => {
+    mockRoute.query = {
+      inheritance: 'Compound heterozygous (confirmed)',
+      variant2: 'chr22-36265860-A-G',
+    };
+    const wrapper = mountScoring();
+    wrapper.vm.handleVariantScoreUpdate({
+      score: 0.9,
+      isCompoundHet: true,
+      prioritizedGeneSymbol: 'PKD1',
+      secondVariantData: { prioritizedGeneSymbol: 'APOL1' },
+    });
+    wrapper.vm.handleGeneScoreUpdate({ score: 0.94, symbol: 'PKD1' });
+    wrapper.vm.handleInheritanceScoreUpdate({ score: 0.8 });
+    await wrapper.vm.$nextTick();
+    expect(wrapper.vm.combinedScoreAvailable).toBe(false);
+    expect(wrapper.text()).toContain('PKD1');
+    expect(wrapper.text()).toContain('APOL1');
+    expect(wrapper.text()).toMatch(/same gene/i);
+    wrapper.unmount();
+  });
+
+  it('completes a compound assessment when both variants share a gene', async () => {
+    mockRoute.query = {
+      inheritance: 'Compound heterozygous (confirmed)',
+      variant2: 'chr16-2138715-C-T',
+    };
+    const wrapper = mountScoring();
+    wrapper.vm.handleVariantScoreUpdate({
+      score: 0.9,
+      isCompoundHet: true,
+      prioritizedGeneSymbol: 'PKD1',
+      secondVariantData: { prioritizedGeneSymbol: 'PKD1' },
+    });
+    wrapper.vm.handleGeneScoreUpdate({ score: 0.94, symbol: 'PKD1' });
+    wrapper.vm.handleInheritanceScoreUpdate({ score: 0.8 });
+    await wrapper.vm.$nextTick();
+    expect(wrapper.vm.combinedScoreAvailable).toBe(true);
+    expect(wrapper.text()).not.toMatch(/same gene/i);
+    wrapper.unmount();
+  });
+
+  it('records an imputed CADD score in the export', () => {
+    const wrapper = mountScoring();
+    wrapper.vm.handleVariantScoreUpdate({
+      score: 0.5,
+      prioritizedGeneSymbol: 'PKD1',
+      caddDefaultUsed: true,
+      selectedTranscript: { transcript_id: 'T1' },
+    });
+    wrapper.vm.handleGeneScoreUpdate({ score: 0.5, symbol: 'PKD1' });
+    wrapper.vm.handleInheritanceScoreUpdate({ score: 0.8 });
+    wrapper.vm.downloadResults();
+    const [headers, data] = exportUtils.generateCSV.mock.calls[0];
+    expect(headers).toContain('CADD_Default_Used');
+    expect(data[headers.indexOf('CADD_Default_Used')]).toBe('Yes');
+    wrapper.unmount();
+  });
+
+  it('records which gnomAD frequencies were imputed in the export', () => {
+    const wrapper = mountScoring();
+    wrapper.vm.handleVariantScoreUpdate({
+      score: 0.5,
+      prioritizedGeneSymbol: 'PKD1',
+      caddDefaultUsed: false,
+      frequencyExtracted: { gnomadg: 0.0624 },
+      selectedTranscript: { transcript_id: 'T1' },
+    });
+    wrapper.vm.handleGeneScoreUpdate({ score: 0.5, symbol: 'PKD1' });
+    wrapper.vm.handleInheritanceScoreUpdate({ score: 0.8 });
+    wrapper.vm.downloadResults();
+    const [headers, data] = exportUtils.generateCSV.mock.calls[0];
+    // gnomADe is the most influential feature in the model, so an export that
+    // flags only CADD misrepresents how the score was reached.
+    expect(headers).toContain('GnomAD_Default_Used');
+    expect(data[headers.indexOf('GnomAD_Default_Used')]).toBe('gnomADe');
+    wrapper.unmount();
+  });
+
+  it('notes a segregation p-value that was ignored', async () => {
+    mockRoute.query = { inheritance: 'Denovo', segregation: '0.001' };
+    const wrapper = mountScoring();
+    wrapper.vm.handleVariantScoreUpdate({
+      score: 0.5,
+      prioritizedGeneSymbol: 'PKD1',
+    });
+    wrapper.vm.handleGeneScoreUpdate({ score: 0.5, symbol: 'PKD1' });
+    wrapper.vm.handleInheritanceScoreUpdate({ score: 0.95 });
+    await wrapper.vm.$nextTick();
+    wrapper.vm.downloadResults();
+    const [headers, data] = exportUtils.generateCSV.mock.calls[0];
+    // Otherwise the CSV shows a p-value beside "penalty applied: No" and an
+    // inheritance score the p-value played no part in.
+    expect(data[headers.indexOf('Segregation_P_Value')]).toBe('0.001');
+    expect(data[headers.indexOf('Notes')]).toMatch(
+      /ignored.*carries no segregation evidence/i,
+    );
+    wrapper.unmount();
+  });
+
+  describe('export context', () => {
+    const completeAssessment = (wrapper, overrides = {}) => {
+      wrapper.vm.handleVariantScoreUpdate({
+        score: 0.75,
+        prioritizedGeneSymbol: 'PKD1',
+        geneSummary: {
+          most_severe_consequence: 'missense_variant',
+          hgnc_id: 'HGNC:12363, HGNC:9008',
+        },
+        prioritizedHgncId: 'HGNC:9008',
+        selectedTranscript: { transcript_id: 'ENST00000262304.9' },
+        ...overrides,
+      });
+      wrapper.vm.handleGeneScoreUpdate({ score: 0.75, symbol: 'PKD1' });
+      wrapper.vm.handleInheritanceScoreUpdate({
+        score: 0.4983,
+        pattern: 'Inherited dominant',
+      });
+    };
+
+    it('records assembly, tier and the missing segregation penalty', () => {
+      mockRoute.query = { assembly: 'GRCh37', segregation: '' };
+      const wrapper = mountScoring();
+      completeAssessment(wrapper);
+      wrapper.vm.downloadResults();
+      const [headers, data] = exportUtils.generateCSV.mock.calls[0];
+      expect(data[headers.indexOf('Genome_Assembly')]).toBe('GRCh37');
+      expect(data[headers.indexOf('NCS_Tier')]).toBe('Moderate Priority');
+      expect(data[headers.indexOf('Missing_Segregation_Penalty_Applied')]).toBe(
+        'Yes',
+      );
+      wrapper.unmount();
+    });
+
+    it('exports the NCS value the card shows, not a value in the next tier', () => {
+      const wrapper = mountScoring();
+      completeAssessment(wrapper);
+      wrapper.vm.downloadResults();
+      const [headers, data] = exportUtils.generateCSV.mock.calls[0];
+      // 0.75 * 4 + 0.75 * 4 + 0.4983 * 2 = 6.9966
+      expect(data[headers.indexOf('NCS_Combined_Score')]).toBe(6.99);
+      expect(data[headers.indexOf('NCS_Tier')]).toBe('Moderate Priority');
+      wrapper.unmount();
+    });
+
+    it('writes score cells as numbers so Excel can use them', async () => {
+      const wrapper = mountScoring();
+      completeAssessment(wrapper);
+      wrapper.vm.downloadResults('excel');
+      const [headers, data] = exportUtils.generateExcel.mock.calls[0];
+      for (const field of [
+        'NCS_Combined_Score',
+        'Gene_Score',
+        'Variant_Score',
+        'Inheritance_Score',
+      ]) {
+        expect(typeof data[headers.indexOf(field)]).toBe('number');
+      }
+      wrapper.unmount();
+    });
+
+    it('exports the prioritized gene HGNC id and the p-value header', () => {
+      const wrapper = mountScoring();
+      completeAssessment(wrapper);
+      wrapper.vm.downloadResults();
+      const [headers, data] = exportUtils.generateCSV.mock.calls[0];
+      expect(data[headers.indexOf('HGNC_ID')]).toBe('HGNC:9008');
+      expect(headers).toContain('Segregation_P_Value');
+      expect(headers).not.toContain('Segregation_Probability');
+      wrapper.unmount();
+    });
+  });
+
+  it.each(['N/A', 'NA', '  '])(
+    'treats the placeholder gene symbol %s as unresolved instead of a gene',
+    async (symbol) => {
+      const wrapper = mountScoring();
+      wrapper.vm.handleVariantScoreUpdate({
+        score: 0.4,
+        geneSummary: { gene_symbol: symbol },
+      });
+      await wrapper.vm.$nextTick();
+      expect(wrapper.vm.geneSymbol).toBe('');
+      expect(wrapper.text()).toContain('No gene could be resolved');
+      expect(wrapper.text()).not.toContain('Gene score is unavailable');
+      expect(wrapper.findComponent({ name: 'GeneCard' }).exists()).toBe(false);
+      wrapper.unmount();
+    },
+  );
 });

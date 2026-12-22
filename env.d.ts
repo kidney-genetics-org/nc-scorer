@@ -8,4 +8,3 @@ declare module '*.vue' {
 
 declare module 'variant-linker';
 declare module 'write-excel-file/browser';
-declare module 'shepherd.js';

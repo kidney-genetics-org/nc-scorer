@@ -277,8 +277,8 @@ try {
       .getByRole('button', { name: 'Open navigation and settings' })
       .click();
     await page.getByText('Take a tour', { exact: true }).click();
-    await page.getByText('Skip Tour', { exact: true }).click();
-    await page.locator('.shepherd-element').waitFor({ state: 'hidden' });
+    await page.getByRole('button', { name: 'Skip Tour' }).click();
+    await page.locator('.driver-popover').waitFor({ state: 'hidden' });
   });
 } finally {
   await context.close();

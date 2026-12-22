@@ -6,25 +6,32 @@ Vue 3 composition functions that provide reusable logic across the application.
 
 ### `useApiCache()`
 
-Client-side caching for API responses using sessionStorage.
+Client-side caching for API responses using `sessionStorage`.
 
 **Features:**
+
 - TTL-based expiration
 - Cache statistics
-- User preference integration
-- Maximum 50 entries per type
+- User preference integration (caching is skipped when the user disables it)
+
+There is no entry-count cap: entries expire by TTL and are dropped when the
+browser clears the session. The separate `coordinateCache`
+(`src/services/coordinateCache.js`) persists to `localStorage` instead, so it
+survives across sessions.
 
 **Functions:**
+
 ```javascript
 import { useApiCache } from '@/composables/useApiCache';
 
-const { 
+const {
   generateCacheKey,
   getCachedItem,
   setCachedItem,
   clearCache,
+  getCacheStats,
   stats,
-  cacheEnabled
+  cacheEnabled,
 } = useApiCache();
 
 // Generate unique key
@@ -51,16 +58,18 @@ console.log(stats.value.hitRate); // Cache hit rate percentage
 Unified notification system via Vuetify snackbars.
 
 **Functions:**
+
 ```javascript
 import { useNotifications } from '@/composables/useNotifications';
 
 const {
+  snackbar,
   notify,
   notifyError,
   notifyWarning,
   notifySuccess,
   notifyRetry,
-  closeNotification
+  closeNotification,
 } = useNotifications();
 
 // Show notifications
@@ -72,7 +81,7 @@ notifyRetry('Retrying...', 2, 'Connection timeout');
 // General notification with options
 notify('Custom message', {
   color: 'blue',
-  timeout: 5000
+  timeout: 5000,
 });
 ```
 
@@ -83,22 +92,25 @@ notify('Custom message', {
 Manages retry state for API calls.
 
 **Functions:**
+
 ```javascript
-import { useRetryState } from '@/composables/useRetryState';
+// Default export, not a named one.
+import useRetryState from '@/composables/useRetryState';
 
 const {
   retryStates,
   anyRetryInProgress,
   getRetryState,
   updateRetryState,
-  resetRetryState
+  resetRetryState,
+  resetAllRetryStates,
 } = useRetryState();
 
 // Update retry state
 updateRetryState('gene-fetch', {
   isRetrying: true,
   attempt: 1,
-  lastError: 'Network error'
+  lastError: 'Network error',
 });
 
 // Check if any retry in progress
@@ -117,8 +129,10 @@ resetRetryState('gene-fetch');
 Manages light/dark theme switching.
 
 **Functions:**
+
 ```javascript
-import { useThemeToggle } from '@/composables/useThemeToggle';
+// Default export, not a named one.
+import useThemeToggle from '@/composables/useThemeToggle';
 
 const { darkTheme, toggleTheme, setTheme } = useThemeToggle();
 
@@ -139,11 +153,13 @@ if (darkTheme.value) {
 
 ### `useTour()`
 
-Interactive onboarding tour using Shepherd.js.
+Interactive onboarding tour using driver.js.
 
 **Functions:**
+
 ```javascript
-import { useTour } from '@/composables/useTour';
+// Default export, not a named one.
+import useTour from '@/composables/useTour';
 
 const {
   tour,
@@ -152,7 +168,7 @@ const {
   cancelTour,
   completeTour,
   shouldShowTour,
-  restartTour
+  restartTour,
 } = useTour();
 
 // Start tour for new users
@@ -172,22 +188,31 @@ restartTour(); // Reset and restart
 
 Manages disclaimer dialog state.
 
+Backed by the persisted settings store, so the acknowledgement survives a
+reload.
+
 **Functions:**
+
 ```javascript
 import { useDisclaimer } from '@/composables/useDisclaimer';
 
 const {
-  hasAcceptedDisclaimer,
-  showDisclaimer,
-  acceptDisclaimer,
-  resetDisclaimer
+  isAcknowledged,
+  acknowledgedAt,
+  checkDisclaimerStatus,
+  saveDisclaimerAcknowledgment,
+  resetDisclaimerAcknowledgment,
+  getFormattedAcknowledgmentDate,
 } = useDisclaimer();
 
-// Check if disclaimer accepted
-if (!hasAcceptedDisclaimer.value) {
-  showDisclaimer.value = true;
+// Check whether the disclaimer has been acknowledged
+if (!isAcknowledged.value) {
+  // show the dialog
 }
 
-// Accept disclaimer
-acceptDisclaimer();
+// Record the acknowledgement
+saveDisclaimerAcknowledgment();
+
+// Human-readable date of the acknowledgement
+getFormattedAcknowledgmentDate();
 ```

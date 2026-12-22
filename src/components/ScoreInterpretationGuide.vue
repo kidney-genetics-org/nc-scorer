@@ -8,21 +8,25 @@
             v-if="currentScore !== null"
             v-bind="props"
             class="score-marker"
-            :style="{ left: `${calculateMarkerPosition()}%` }"
+            :style="{ left: `${markerPosition}%` }"
           >
             <div class="marker-dot"></div>
           </div>
         </template>
-        <span>Your variant: {{ currentScore.toFixed(2) }}</span>
+        <span>Your variant: {{ formattedScore }}</span>
       </v-tooltip>
-      
+
       <div class="guide-container">
         <div
           v-for="(range, index) in scoreInterpretationConfig.ranges"
           :key="index"
           class="range-section"
+          :style="{ flex: range.max - range.min }"
         >
-          <div class="range-bar" :style="{ backgroundColor: range.color }"></div>
+          <div
+            class="range-bar"
+            :style="{ backgroundColor: range.color }"
+          ></div>
           <div class="range-label">
             <div class="range-name">{{ range.label }}</div>
             <div class="range-values">{{ range.min }}-{{ range.max }}</div>
@@ -34,7 +38,9 @@
 </template>
 
 <script>
+import { computed } from 'vue';
 import { scoreInterpretationConfig } from '@/config/scoreInterpretationConfig';
+import { formatScoreForTier, snapScore } from '@/utils/scoringUtils.js';
 
 export default {
   name: 'ScoreInterpretationGuide',
@@ -45,25 +51,35 @@ export default {
     },
   },
   setup(props) {
-    // Calculate the position of the marker on the scale (as a percentage)
-    const calculateMarkerPosition = () => {
+    const ranges = scoreInterpretationConfig.ranges;
+
+    // The bars are sized by their score range, so a linear position over the
+    // whole scale lands inside the bar that labels the score. Equal-width bars
+    // with a linear marker put 6.80 at 68%, over the High bar, while the chip
+    // beside it reads Moderate.
+    const minScoreValue = ranges[0].min;
+    const maxScoreValue = ranges[ranges.length - 1].max;
+
+    const markerPosition = computed(() => {
       if (props.currentScore === null) return 0;
-      
-      // Get the total scale range (0 to 10)
-      const minScoreValue = 0;
-      const maxScoreValue = 10;
+
       const totalRange = maxScoreValue - minScoreValue;
-      
-      // Calculate position as percentage
-      const position = ((props.currentScore - minScoreValue) / totalRange) * 100;
-      
+      const position =
+        ((snapScore(props.currentScore) - minScoreValue) / totalRange) * 100;
+
       // Clamp between 0% and 100%
       return Math.max(0, Math.min(100, position));
-    };
-    
+    });
+
+    // Shown in the marker tooltip, formatted exactly as the score card shows it.
+    const formattedScore = computed(() =>
+      formatScoreForTier(props.currentScore),
+    );
+
     return {
       scoreInterpretationConfig,
-      calculateMarkerPosition,
+      markerPosition,
+      formattedScore,
     };
   },
 };
@@ -90,7 +106,8 @@ export default {
 }
 
 .range-section {
-  flex: 1;
+  /* Width comes from the inline flex weight: each bar spans its score range. */
+  min-width: 0;
   text-align: center;
   position: relative;
 }

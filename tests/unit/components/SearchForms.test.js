@@ -34,7 +34,7 @@ describe('Scoring search submission', () => {
         stubs: { RouterLink: true },
       },
     });
-    await wrapper.find('#scoring-variant-input').setValue('12-88101183-A-G');
+    await wrapper.find('#scoring-variant-input').setValue('12-88101183-T-C');
     const selects = wrapper.findAllComponents(components.VSelect);
     selects[0].vm.$emit('update:modelValue', 'GRCh37');
     selects[1].vm.$emit(
@@ -46,17 +46,17 @@ describe('Scoring search submission', () => {
     const second = fields.find((field) =>
       field.props('label')?.includes('Second'),
     );
-    await second.find('input').setValue('12-88077263-G-T');
+    await second.find('input').setValue('12-88077263-C-A');
     await wrapper.find('#segregation-probability-input').setValue('0.2');
     await wrapper.find('form').trigger('submit');
     expect(push).toHaveBeenCalledWith({
       name: 'ScoringView',
-      params: { variantInput: '12-88101183-A-G' },
+      params: { variantInput: '12-88101183-T-C' },
       query: {
         inheritance: 'Compound heterozygous (confirmed)',
         assembly: 'GRCh37',
         segregation: '0.2',
-        variant2: '12-88077263-G-T',
+        variant2: '12-88077263-C-A',
       },
     });
     wrapper.unmount();
@@ -85,7 +85,7 @@ describe('Scoring search submission', () => {
   });
   it('preserves suspected compound inheritance when editing an existing search', () => {
     route.query = {
-      variant2: '12-88077263-G-T',
+      variant2: '12-88077263-C-A',
       inheritance: 'Compound heterozygous (suspected)',
     };
     const wrapper = mountForm();
@@ -135,8 +135,8 @@ describe('Scoring search submission', () => {
   it('preserves both compound variants and entered segregation in named URL fields', async () => {
     const wrapper = mountForm();
     Object.assign(wrapper.vm, {
-      variantInput: '12-88101183-A-G',
-      variantInput2: '12-88077263-G-T',
+      variantInput: '12-88101183-T-C',
+      variantInput2: '12-88077263-C-A',
       inheritance: 'Compound heterozygous (confirmed)',
       segregation: '0.5',
       assembly: 'GRCh38',
@@ -144,12 +144,12 @@ describe('Scoring search submission', () => {
     await wrapper.find('form').trigger('submit');
     expect(push).toHaveBeenCalledWith({
       name: 'ScoringView',
-      params: { variantInput: '12-88101183-A-G' },
+      params: { variantInput: '12-88101183-T-C' },
       query: {
         inheritance: 'Compound heterozygous (confirmed)',
         segregation: '0.5',
         assembly: 'GRCh38',
-        variant2: '12-88077263-G-T',
+        variant2: '12-88077263-C-A',
       },
     });
     wrapper.unmount();
@@ -167,13 +167,67 @@ describe('Scoring search submission', () => {
   });
   it('normalizes query arrays when editing an assessment', () => {
     route.query = {
-      variant2: ['12-88077263-G-T'],
+      variant2: ['12-88077263-C-A'],
       assembly: ['GRCh37'],
       segregation: ['0.3'],
     };
     const wrapper = mountForm();
     expect(wrapper.vm.assembly).toBe('GRCh37');
     expect(wrapper.vm.segregation).toBe('0.3');
+    wrapper.unmount();
+  });
+});
+
+describe('segregation evidence wording', () => {
+  it('labels the segregation field as a p-value and states the direction', async () => {
+    const wrapper = mount(ScoringSearch, {
+      global: {
+        plugins: [createVuetify({ components })],
+        stubs: { RouterLink: true },
+      },
+    });
+    wrapper
+      .findAllComponents(components.VSelect)[1]
+      .vm.$emit('update:modelValue', 'Inherited dominant');
+    await wrapper.vm.$nextTick();
+    const field = wrapper
+      .findAllComponents(components.VTextField)
+      .find((item) => item.props('id') === 'segregation-probability-input');
+    expect(field.props('label')).toBe('Segregation p-value (optional)');
+    expect(field.props('hint')).toContain(
+      'Lower values mean stronger segregation evidence',
+    );
+    expect(field.props('hint')).not.toMatch(/probability/i);
+    wrapper.unmount();
+  });
+
+  it('demonstrates real segregation evidence in the dominant examples', () => {
+    const wrapper = mountForm();
+    const dominant = wrapper.vm.examples.filter(
+      (example) => example.to.query.inheritance === 'Inherited dominant',
+    );
+    expect(dominant).toHaveLength(2);
+    expect(dominant.map((example) => example.to.query.segregation)).toEqual([
+      '0.03',
+      '0.001',
+    ]);
+    for (const example of dominant) {
+      // A p-value of 0.95 demonstrates no segregation evidence at all.
+      expect(Number(example.to.query.segregation)).toBeLessThanOrEqual(0.05);
+      expect(example.detail).toContain('p =');
+    }
+    wrapper.unmount();
+  });
+
+  it('keeps the segregation query parameter name so saved links stay valid', async () => {
+    const wrapper = mountForm();
+    Object.assign(wrapper.vm, {
+      variantInput: '1-55051215-G-GA',
+      inheritance: 'Inherited dominant',
+      segregation: '0.03',
+    });
+    await wrapper.find('form').trigger('submit');
+    expect(push.mock.lastCall[0].query.segregation).toBe('0.03');
     wrapper.unmount();
   });
 });

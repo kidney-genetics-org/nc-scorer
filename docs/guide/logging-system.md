@@ -11,12 +11,12 @@ NC-Scorer includes a comprehensive logging system for debugging and monitoring.
 
 ## Log Levels
 
-| Level | Use Case |
-|-------|----------|
-| DEBUG | Detailed debugging information |
-| INFO | General application operations |
-| WARN | Potential issues, retry attempts |
-| ERROR | Critical failures |
+| Level | Use Case                         |
+| ----- | -------------------------------- |
+| DEBUG | Detailed debugging information   |
+| INFO  | General application operations   |
+| WARN  | Potential issues, retry attempts |
+| ERROR | Critical failures                |
 
 ## For Developers
 

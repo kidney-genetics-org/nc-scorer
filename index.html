@@ -4,11 +4,70 @@
     <meta charset="utf-8" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <!--
+      Static fallback metadata. Unhead replaces the title, description,
+      canonical and social tags per route once the app boots (see
+      src/composables/useSeo.js); these values are what crawlers that do not
+      run JavaScript see, so they describe the home page.
+    -->
+    <title>
+      NC-Scorer - Nephro Candidate Score for Genetic Variant Assessment
+    </title>
     <meta
       name="description"
-      content="NC-Scorer (Nephro Candidate Score) - High-performance clinical variant prioritization and candidate gene assessment for genetic kidney disease."
+      content="Free online tool for automated assessment of genetic variants in kidney disease using the Nephro Candidate Score (NCS) algorithm."
     />
+    <meta
+      name="keywords"
+      content="nephrology, genetics, variant analysis, kidney disease, CKD, exome sequencing, genetic testing, nephro candidate score"
+    />
+    <meta name="author" content="Halbritter Lab" />
+    <meta name="robots" content="index, follow" />
     <meta name="theme-color" content="#006b5e" />
+    <link rel="canonical" href="https://nc-scorer.kidney-genetics.org/" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="NC-Scorer" />
+    <meta property="og:url" content="https://nc-scorer.kidney-genetics.org/" />
+    <meta
+      property="og:title"
+      content="NC-Scorer - Nephro Candidate Score for Genetic Variant Assessment"
+    />
+    <meta
+      property="og:description"
+      content="Free online tool for automated assessment of genetic variants in kidney disease using the Nephro Candidate Score (NCS) algorithm."
+    />
+    <meta
+      property="og:image"
+      content="https://nc-scorer.kidney-genetics.org/og-image.png"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="NC-Scorer - Nephro Candidate Score Tool"
+    />
+    <meta property="og:locale" content="en_US" />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@kidney_genetics" />
+    <meta name="twitter:creator" content="@kidney_genetics" />
+    <meta
+      name="twitter:title"
+      content="NC-Scorer - Nephro Candidate Score for Genetic Variant Assessment"
+    />
+    <meta
+      name="twitter:description"
+      content="Free online tool for automated assessment of genetic variants in kidney disease using the Nephro Candidate Score (NCS) algorithm."
+    />
+    <meta
+      name="twitter:image"
+      content="https://nc-scorer.kidney-genetics.org/og-image.png"
+    />
+
     <link
       rel="preload"
       href="/fonts/source-sans-3-latin.woff2"
@@ -17,6 +76,7 @@
       crossorigin
     />
     <link rel="icon" href="/favicon.ico" />
+    <link rel="manifest" href="/manifest.json" />
 
     <!-- Explicit Resource Hints for API and Font Services -->
     <link
@@ -27,7 +87,66 @@
     <link rel="dns-prefetch" href="https://rest.ensembl.org" />
     <link rel="dns-prefetch" href="https://grch37.rest.ensembl.org" />
 
-    <title>NC Scorer</title>
+    <!-- Structured data for crawlers that do not execute JavaScript. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebApplication",
+            "@id": "https://nc-scorer.kidney-genetics.org/#webapp",
+            "name": "NC-Scorer",
+            "url": "https://nc-scorer.kidney-genetics.org/",
+            "description": "Free online tool for automated assessment of genetic variants in kidney disease using the Nephro Candidate Score (NCS) algorithm.",
+            "applicationCategory": "HealthApplication",
+            "applicationSubCategory": "MedicalCalculator",
+            "operatingSystem": "Any",
+            "browserRequirements": "Requires JavaScript enabled",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD",
+              "availability": "https://schema.org/InStock"
+            },
+            "creator": {
+              "@id": "https://nc-scorer.kidney-genetics.org/#organization"
+            }
+          },
+          {
+            "@type": "Organization",
+            "@id": "https://nc-scorer.kidney-genetics.org/#organization",
+            "name": "Halbritter Lab",
+            "url": "https://halbritter-lab.com",
+            "logo": "https://nc-scorer.kidney-genetics.org/img/logo.png",
+            "sameAs": [
+              "https://github.com/halbritter-lab",
+              "https://twitter.com/kidney_genetics"
+            ],
+            "memberOf": {
+              "@type": "Organization",
+              "name": "Leipzig University Medical Center"
+            }
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://nc-scorer.kidney-genetics.org/#website",
+            "url": "https://nc-scorer.kidney-genetics.org/",
+            "name": "NC-Scorer",
+            "publisher": {
+              "@id": "https://nc-scorer.kidney-genetics.org/#organization"
+            },
+            "potentialAction": {
+              "@type": "SearchAction",
+              "target": {
+                "@type": "EntryPoint",
+                "urlTemplate": "https://nc-scorer.kidney-genetics.org/symbols/{search_term_string}"
+              },
+              "query-input": "required name=search_term_string"
+            }
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <noscript>
@@ -35,6 +154,11 @@
         >We're sorry but NC Scorer doesn't work properly without JavaScript
         enabled. Please enable it to continue.</strong
       >
+      <p>
+        NC-Scorer is a web application for automated assessment of genetic
+        variants in kidney disease. To use this tool, please enable JavaScript
+        in your browser settings.
+      </p>
     </noscript>
     <div id="app"></div>
     <script type="module" src="/src/main.js"></script>

@@ -43,12 +43,12 @@ describe('batch scoring integrity', () => {
         }),
     );
     const wrapper = mountBatch();
-    wrapper.vm.variantsInput = '16-2090952-G-A\n12-88101183-A-G';
+    wrapper.vm.variantsInput = '16-2090952-G-A\n12-88101183-T-C';
     const pending = wrapper.vm.processVariants();
     await flushPromises();
     expect(wrapper.text()).toContain('Annotating batch of 2 variants');
     expect(queryVariant).toHaveBeenCalledWith(
-      ['16-2090952-G-A', '12-88101183-A-G'],
+      ['16-2090952-G-A', '12-88101183-T-C'],
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
     const cancel = wrapper
@@ -73,7 +73,7 @@ describe('batch scoring integrity', () => {
       'NM_001009944.3:c.11935C>T',
       '16-2090952-G-A',
       'NM_033380.3:c.1871G>A',
-      '12-88101183-A-G',
+      '12-88101183-T-C',
     ]);
     queryVariant.mockImplementation(async (input) => {
       const items = Array.isArray(input) ? input : [input];
@@ -386,8 +386,8 @@ describe('batch scoring integrity', () => {
       data: {
         annotationData: [
           {
-            input: '12-88101183-A-G',
-            variantKey: '12-88101183-A-G',
+            input: '12-88101183-T-C',
+            variantKey: '12-88101183-T-C',
             nephro_variant_score: 0.8,
             transcript_consequences: [{ gene_symbol: 'CEP290' }],
           },
@@ -406,12 +406,12 @@ describe('batch scoring integrity', () => {
       return { data: {} };
     });
     const wrapper = mountBatch();
-    wrapper.vm.variantsInput = '16-2090952-G-A\n12-88101183-A-G';
+    wrapper.vm.variantsInput = '16-2090952-G-A\n12-88101183-T-C';
     await wrapper.vm.processVariants();
     expect(wrapper.vm.batchResults[0].variant).toBe('16-2090952-G-A');
     expect(wrapper.vm.batchResults[0].geneSymbol).toBe('PKD1');
     expect(wrapper.vm.batchResults[0].variantScore).toBe(0.2);
-    expect(wrapper.vm.batchResults[1].variant).toBe('12-88101183-A-G');
+    expect(wrapper.vm.batchResults[1].variant).toBe('12-88101183-T-C');
     expect(wrapper.vm.batchResults[1].geneSymbol).toBe('CEP290');
     expect(wrapper.vm.batchResults[1].variantScore).toBe(0.8);
     wrapper.unmount();
@@ -461,7 +461,7 @@ describe('batch scoring integrity', () => {
     queryVariant.mockRejectedValueOnce(error400); // for first variant
     queryVariant.mockResolvedValueOnce(annotation()); // for second variant
     const wrapper = mountBatch();
-    wrapper.vm.variantsInput = '16-2090952-G-A\n12-88101183-A-G';
+    wrapper.vm.variantsInput = '16-2090952-G-A\n12-88101183-T-C';
     await wrapper.vm.processVariants();
     expect(wrapper.vm.batchResults[0].error).toContain(
       'Reference allele mismatch',
@@ -481,8 +481,8 @@ describe('batch scoring integrity', () => {
               'No valid VCF string found in Variant Recoder response for variant "NM_001009944.3:c.11935C>T"',
           },
           {
-            input: '12-88101183-A-G',
-            variantKey: '12-88101183-A-G',
+            input: '12-88101183-T-C',
+            variantKey: '12-88101183-T-C',
             nephro_variant_score: 0.5,
             transcript_consequences: [{ gene_symbol: 'CEP290' }],
           },
@@ -501,7 +501,7 @@ describe('batch scoring integrity', () => {
     });
     fetchGeneDetails.mockResolvedValue({ data: { ngs: 0.5 } });
     const wrapper = mountBatch();
-    wrapper.vm.variantsInput = 'NM_001009944.3:c.11935C>T\n12-88101183-A-G';
+    wrapper.vm.variantsInput = 'NM_001009944.3:c.11935C>T\n12-88101183-T-C';
     await wrapper.vm.processVariants();
     expect(queryVariant).toHaveBeenCalledWith(
       'NM_001009944:c.11935C>T',
@@ -522,7 +522,7 @@ describe('batch scoring integrity', () => {
         }),
     );
     const wrapper = mountBatch();
-    wrapper.vm.variantsInput = '16-2090952-G-A\n12-88101183-A-G';
+    wrapper.vm.variantsInput = '16-2090952-G-A\n12-88101183-T-C';
     const pending = wrapper.vm.processVariants();
     await flushPromises();
 
@@ -555,8 +555,8 @@ describe('batch scoring integrity', () => {
             transcript_consequences: [{ gene_symbol: 'PKD1' }],
           },
           {
-            input: '12-88101183-A-G',
-            variantKey: '12-88101183-A-G',
+            input: '12-88101183-T-C',
+            variantKey: '12-88101183-T-C',
             nephro_variant_score: 0.5,
             transcript_consequences: [{ gene_symbol: 'PKD1' }],
           },
@@ -575,6 +575,228 @@ describe('batch scoring integrity', () => {
     expect(wrapper.vm.batchResults.every((r) => r.status === 'scored')).toBe(
       true,
     );
+    wrapper.unmount();
+  });
+});
+
+describe('batch inheritance label handling', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    queryVariant.mockResolvedValue(annotation());
+    fetchGeneDetails.mockResolvedValue({ data: { ngs: 0.5 } });
+  });
+
+  it.each([
+    ['De novo', 'Denovo'],
+    ['de novo', 'Denovo'],
+    ['DENOVO', 'Denovo'],
+    ['homozygous recessive', 'Homozygous recessive'],
+    ['X-Linked Recessive', 'X-linked recessive'],
+    ['  inherited   dominant  ', 'Inherited dominant'],
+  ])(
+    'normalizes the recognised label %s to the canonical key %s',
+    async (typed, canonical) => {
+      const wrapper = mountBatch();
+      wrapper.vm.variantsInput = `16-2090952-G-A\t${typed}\t0.5`;
+      await wrapper.vm.processVariants();
+      expect(wrapper.vm.batchResults[0].error).toBe('');
+      expect(wrapper.vm.batchResults[0].inheritance).toBe(canonical);
+      wrapper.unmount();
+    },
+  );
+
+  it('scores a recognised alias identically to its canonical label', async () => {
+    const wrapper = mountBatch();
+    wrapper.vm.variantsInput = '16-2090952-G-A\tDenovo';
+    await wrapper.vm.processVariants();
+    const canonical = wrapper.vm.batchResults[0].ncs;
+    wrapper.vm.variantsInput = '16-2090952-G-A\tDe novo';
+    await wrapper.vm.processVariants();
+    const alias = wrapper.vm.batchResults[0];
+    expect(alias.error).toBe('');
+    expect(alias.ncs).toBe(canonical);
+    expect(alias.ncs).not.toBe('N/A');
+    wrapper.unmount();
+  });
+
+  it('fails rows with an unrecognised inheritance label instead of scoring them as Unknown', async () => {
+    const wrapper = mountBatch();
+    wrapper.vm.variantsInput = '16-2090952-G-A\tmaternally inherited';
+    await wrapper.vm.processVariants();
+    await wrapper.vm.$nextTick();
+    const row = wrapper.vm.batchResults[0];
+    expect(row.status).toBe('failed');
+    expect(row.ncs).toBe('N/A');
+    expect(row.error).toContain('maternally inherited');
+    expect(row.error).toContain('Homozygous recessive');
+    expect(queryVariant).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain('maternally inherited');
+    wrapper.unmount();
+  });
+
+  it('shows and exports the inheritance and segregation actually used', async () => {
+    const wrapper = mountBatch();
+    wrapper.vm.variantsInput = '16-2090952-G-A\tde novo';
+    await wrapper.vm.processVariants();
+    await wrapper.vm.$nextTick();
+    expect(wrapper.text()).toContain('Denovo');
+    wrapper.vm.downloadResults('CSV');
+    const csv = downloadFile.mock.calls[0][0];
+    const [header, firstRow] = csv.split('\n');
+    expect(header).toContain('Inheritance');
+    expect(header).toContain('Segregation');
+    expect(firstRow).toContain('Denovo');
+    wrapper.unmount();
+  });
+  it('rejects compound heterozygous patterns that batch scoring cannot assess', async () => {
+    const wrapper = mountBatch();
+    wrapper.vm.variantsInput =
+      '16-2090952-G-A\tCompound heterozygous (confirmed)\n16-2090952-G-A\tCompound heterozygous (suspected)';
+    await wrapper.vm.processVariants();
+    await wrapper.vm.$nextTick();
+    for (const row of wrapper.vm.batchResults) {
+      expect(row.status).toBe('failed');
+      expect(row.ncs).toBe('N/A');
+      expect(row.error).toMatch(/compound heterozygous/i);
+      expect(row.error).toMatch(/single-variant assessment/i);
+    }
+    expect(queryVariant).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
+});
+
+describe('batch example presets', () => {
+  it('ships CEP290 examples whose reference allele matches GRCh38', () => {
+    // Verified against the Ensembl GRCh38 reference: 12:88101183 is T and
+    // 12:88077263 is C. A wrong REF is annotated silently by VEP, which
+    // returns no CADD score, so the example would be scored from the
+    // imputed CADD default.
+    const variants = exampleLists.flatMap((example) => example.variants);
+    expect(variants.some((variant) => variant.includes('12-88101183'))).toBe(
+      true,
+    );
+    for (const variant of variants) {
+      if (variant.includes('12-88101183')) {
+        expect(variant).toContain('12-88101183-T-C');
+      }
+      if (variant.includes('12-88077263')) {
+        expect(variant).toContain('12-88077263-C-A');
+      }
+    }
+  });
+});
+
+describe('batch export context and progress', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    queryVariant.mockResolvedValue(annotation());
+    fetchGeneDetails.mockResolvedValue({ data: { ngs: 0.5 } });
+  });
+
+  it('keeps the completed count tied to the processed run, not to later edits', async () => {
+    const wrapper = mountBatch();
+    wrapper.vm.variantsInput =
+      '16-2090952-G-A\tDenovo\n12-88101183-T-C\tDenovo';
+    await wrapper.vm.processVariants();
+    await wrapper.vm.$nextTick();
+    expect(wrapper.text()).toContain('2 of 2 completed');
+    wrapper.vm.variantsInput = '16-2090952-G-A';
+    await wrapper.vm.$nextTick();
+    expect(wrapper.text()).toContain('2 of 2 completed');
+    expect(wrapper.text()).not.toContain('2 of 1 completed');
+    wrapper.unmount();
+  });
+
+  it('records assembly, tier and the missing segregation penalty in exports', async () => {
+    const wrapper = mountBatch();
+    wrapper.vm.assembly = 'GRCh37';
+    wrapper.vm.variantsInput = '16-2090952-G-A\tInherited dominant';
+    await wrapper.vm.processVariants();
+    wrapper.vm.downloadResults('CSV');
+    const csv = downloadFile.mock.calls[0][0];
+    const [header, row] = csv.split('\n');
+    expect(header).toContain('Genome Assembly');
+    expect(header).toContain('Tier');
+    expect(header).toContain('Missing segregation penalty');
+    expect(row).toContain('GRCh37');
+    expect(row).toContain('Moderate Priority');
+    expect(row).toContain('Yes');
+    wrapper.unmount();
+  });
+});
+
+describe('batch recovery behaviour', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    fetchGeneDetails.mockResolvedValue({ data: { ngs: 0.5 } });
+  });
+
+  it('retries rows five at a time after a batch rejection and advances progress', async () => {
+    const error400 = Object.assign(new Error('Reference allele mismatch'), {
+      response: { status: 400, data: { error: 'Reference allele mismatch' } },
+    });
+    const releases = [];
+    queryVariant.mockRejectedValueOnce(error400);
+    queryVariant.mockImplementation(
+      () => new Promise((resolve) => releases.push(resolve)),
+    );
+    const wrapper = mountBatch();
+    wrapper.vm.variantsInput = Array.from(
+      { length: 8 },
+      (_unused, index) => `16-209095${index}-G-A`,
+    ).join('\n');
+    const run = wrapper.vm.processVariants();
+    await flushPromises();
+
+    // Five single-variant requests run concurrently, not one at a time.
+    expect(releases.length).toBe(5);
+    const startingProgress = wrapper.vm.progress;
+    releases.splice(0).forEach((resolve) => resolve(annotation()));
+    await flushPromises();
+    expect(wrapper.vm.progress).toBeGreaterThan(startingProgress);
+
+    while (releases.length > 0) {
+      releases.splice(0).forEach((resolve) => resolve(annotation()));
+      await flushPromises();
+    }
+    await run;
+    expect(queryVariant).toHaveBeenCalledTimes(9);
+    expect(wrapper.vm.batchResults.every((row) => row.ncs !== 'N/A')).toBe(
+      true,
+    );
+    wrapper.unmount();
+  });
+
+  it('says when a different transcript version was scored', async () => {
+    queryVariant.mockResolvedValueOnce({
+      data: {
+        annotationData: [
+          {
+            input: 'NM_001009944.3:c.11935C>T',
+            variantKey: 'NM_001009944.3:c.11935C>T',
+            error:
+              'No valid VCF string found in Variant Recoder response for variant "NM_001009944.3:c.11935C>T"',
+          },
+          {
+            input: '12-88101183-T-C',
+            variantKey: '12-88101183-T-C',
+            nephro_variant_score: 0.5,
+            transcript_consequences: [{ gene_symbol: 'CEP290' }],
+          },
+        ],
+      },
+    });
+    queryVariant.mockResolvedValueOnce(annotation(0.6));
+    const wrapper = mountBatch();
+    wrapper.vm.variantsInput = 'NM_001009944.3:c.11935C>T\n12-88101183-T-C';
+    await wrapper.vm.processVariants();
+    await wrapper.vm.$nextTick();
+    const row = wrapper.vm.batchResults[0];
+    expect(row.error).toBe('');
+    expect(row.notice).toContain('NM_001009944:c.11935C>T');
+    expect(wrapper.text()).toContain('NM_001009944:c.11935C>T');
+    wrapper.vm.downloadResults('CSV');
+    expect(downloadFile.mock.calls[0][0]).toContain('NM_001009944:c.11935C>T');
     wrapper.unmount();
   });
 });

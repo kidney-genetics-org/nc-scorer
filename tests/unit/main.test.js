@@ -1,4 +1,3 @@
-/* global document */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
 
@@ -19,6 +18,18 @@ vi.mock('@/router', async () => {
         path: '/symbols/:symbol',
         name: 'GeneView',
         component: { template: '<div />' },
+      },
+      {
+        // Stands in for a route whose content-hashed chunk was replaced by a
+        // deploy while this tab stayed open.
+        path: '/stale-chunk',
+        name: 'StaleChunk',
+        component: () =>
+          Promise.reject(
+            new Error(
+              'Failed to fetch dynamically imported module: /assets/BatchView.OLDHASH.js',
+            ),
+          ),
       },
     ],
   });
@@ -86,6 +97,7 @@ beforeEach(() => {
   });
   document.body.innerHTML = '<div id="app"></div>';
   document.title = '';
+  window.sessionStorage.clear();
   observers = [];
   vi.stubGlobal(
     'PerformanceObserver',
@@ -198,5 +210,125 @@ describe('application bootstrap', { timeout: 20000 }, () => {
     bootstrap.resolveReady();
     await flushPromises();
     expect(document.querySelector('main')).not.toBeNull();
+  });
+});
+
+// Regression: a deploy replaces the hashed chunks, so a tab opened before it
+// asks for a chunk that 404s. main.js caught only the initial route and had no
+// router.onError, so clicking a nav link left the page unchanged with nothing
+// but a console error.
+describe('stale chunk recovery', { timeout: 20000 }, () => {
+  // tests/setup.js installs a vi.fn()-backed Storage mock, and this file calls
+  // vi.restoreAllMocks() between tests, which strips those implementations.
+  // Use a plain in-memory Storage so the reload guard behaves like a browser's.
+  beforeEach(() => {
+    const store = new Map();
+    window.sessionStorage = {
+      getItem: (key) => (store.has(key) ? store.get(key) : null),
+      setItem: (key, value) => store.set(key, String(value)),
+      removeItem: (key) => store.delete(key),
+      clear: () => store.clear(),
+      get length() {
+        return store.size;
+      },
+      key: (index) => [...store.keys()][index] ?? null,
+    };
+    expect(window.sessionStorage.getItem('nc-scorer:chunk-reload')).toBeNull();
+  });
+
+  async function bootApplication() {
+    vi.stubEnv('DEV', false);
+    await import('@/main.js');
+    bootstrap.resolveReady();
+    await flushPromises();
+    const { default: router } = await import('@/router');
+    return router;
+  }
+
+  it('reloads once onto the target route when a chunk fails to load', async () => {
+    const router = await bootApplication();
+    const assign = vi
+      .spyOn(window.location, 'assign')
+      .mockImplementation(() => {});
+
+    await router.push('/stale-chunk').catch(() => {});
+    await flushPromises();
+
+    expect(assign).toHaveBeenCalledTimes(1);
+    expect(assign).toHaveBeenCalledWith('/stale-chunk');
+    // The guard records the attempt so the reload cannot loop.
+    expect(window.sessionStorage.getItem('nc-scorer:chunk-reload')).toBe(
+      '/stale-chunk',
+    );
+  });
+
+  it('shows a notification instead of looping when the reload did not help', async () => {
+    const router = await bootApplication();
+    // Set after boot: the initial navigation clears the guard (see below).
+    window.sessionStorage.setItem('nc-scorer:chunk-reload', '/stale-chunk');
+    const assign = vi
+      .spyOn(window.location, 'assign')
+      .mockImplementation(() => {});
+
+    await router.push('/stale-chunk').catch(() => {});
+    await flushPromises();
+
+    expect(assign).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="alert"]').textContent).toBe(
+      'This page could not load. Refresh the page or choose another page from the navigation.',
+    );
+  });
+
+  it('clears the reload guard once a navigation succeeds', async () => {
+    const router = await bootApplication();
+    window.sessionStorage.setItem('nc-scorer:chunk-reload', '/stale-chunk');
+
+    await router.push('/symbols/PKD1');
+    await flushPromises();
+
+    expect(window.sessionStorage.getItem('nc-scorer:chunk-reload')).toBeNull();
+  });
+
+  it('notifies rather than reloading for an error that is not a missing chunk', async () => {
+    const router = await bootApplication();
+    const assign = vi
+      .spyOn(window.location, 'assign')
+      .mockImplementation(() => {});
+
+    router.onError.length; // the handler registered by main.js is already active
+    await router
+      .push({
+        path: '/symbols/PKD1',
+        force: true,
+      })
+      .catch(() => {});
+    // Drive the router's own error channel with a non-chunk failure.
+    const guard = router.beforeEach(() => {
+      throw new Error('boom');
+    });
+    await router.push('/stale-chunk').catch(() => {});
+    await flushPromises();
+    guard();
+
+    expect(assign).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="alert"]').textContent).toBe(
+      'This page could not load. Refresh the page or choose another page from the navigation.',
+    );
+  });
+
+  it('recovers from a Vite module preload failure after boot', async () => {
+    await bootApplication();
+    const assign = vi
+      .spyOn(window.location, 'assign')
+      .mockImplementation(() => {});
+
+    const event = new window.Event('vite:preloadError', { cancelable: true });
+    event.payload = new Error('Unable to preload CSS for /assets/batch.OLD.js');
+    window.dispatchEvent(event);
+    await flushPromises();
+
+    // Not a dynamic-import message, so no reload: the user is told instead.
+    expect(assign).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="alert"]')).not.toBeNull();
   });
 });

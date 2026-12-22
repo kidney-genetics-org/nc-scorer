@@ -7,6 +7,15 @@ import {
   noSegregationPatterns,
   missingSegregationPenalty,
 } from '@/config/inheritanceConfig.js';
+import { scoreInterpretationConfig } from '@/config/scoreInterpretationConfig.js';
+
+/**
+ * Smallest score difference treated as real evidence. The weighted 4/4/2 sum is
+ * exact in decimal but not in binary floating point: gene 0.59, variant 1 and
+ * inheritance 0.32 produce 6.999999999999999 instead of 7, which would read as
+ * Moderate Priority.
+ */
+const SCORE_SNAP_DECIMALS = 9; // a tolerance of 1e-9
 
 /**
  * Computes the final genetic variant score based on a base inheritance score and a segregation p-value.
@@ -62,7 +71,7 @@ function computeVariantScore(
 }
 
 /**
- * Calculates the final inheritance score from a pattern and segregation value.
+ * Calculates the final inheritance score from a pattern and segregation p-value.
  * This is extracted from InheritanceCard.vue for reuse in batch processing.
  *
  * Implements penalty for missing segregation data when it's expected:
@@ -70,14 +79,25 @@ function computeVariantScore(
  *   the final score is penalized by multiplying with missingSegregationPenalty
  * - This reflects increased uncertainty when expected evidence is not provided
  *
+ * Patterns listed in `noSegregationPatterns` carry no segregation information,
+ * so any supplied p-value is ignored and no missing-data penalty applies.
+ *
  * @param {string} inheritance - Inheritance pattern (e.g., 'Denovo', 'Inherited dominant')
- * @param {string|number|null} segregation - Segregation probability value, or null if missing
+ * @param {string|number|null} segregation - Segregation p-value, or null if missing
  * @returns {number} - Final inheritance score (0-1 range)
  */
 export function calculateInheritanceScore(inheritance, segregation) {
   const baseScore = Object.hasOwn(baseScores, inheritance)
     ? baseScores[inheritance]
     : 0.1;
+
+  // De novo, unknown and unphased compound heterozygous cases produce no
+  // informative meioses, so segregation analysis is not available for them.
+  // The pattern alone determines the score: a supplied p-value is ignored and
+  // the missing-evidence penalty does not apply.
+  if (noSegregationPatterns.includes(inheritance)) {
+    return baseScore;
+  }
 
   // Determine if segregation data was missing (null) or provided
   const isSegregationMissing =
@@ -90,8 +110,7 @@ export function calculateInheritanceScore(inheritance, segregation) {
   const pValueForCalculation = isSegregationMissing ? 1.0 : Number(segregation);
 
   // Check if a penalty should be applied for this inheritance type
-  const penaltyShouldApply =
-    !noSegregationPatterns.includes(inheritance) && isSegregationMissing;
+  const penaltyShouldApply = isSegregationMissing;
 
   // Calculate the raw score
   const rawScore = computeVariantScore(
@@ -127,6 +146,66 @@ export function calculateNCS(geneScore, variantScore, inheritanceScore) {
   }
   // Formula: (Gene × 4 + Variant × 4 + Inheritance × 2)
   return geneScore * 4 + variantScore * 4 + inheritanceScore * 2;
+}
+
+/**
+ * Removes floating-point drift from a combined score before it is compared with
+ * a tier boundary or rounded for display.
+ *
+ * @param {number} score - Combined score (0-10 range)
+ * @returns {number} - The score snapped to SCORE_SNAP_DECIMALS decimals
+ */
+export function snapScore(score) {
+  if (!Number.isFinite(score)) return score;
+  const factor = 10 ** SCORE_SNAP_DECIMALS;
+  return Math.round(score * factor) / factor;
+}
+
+/**
+ * Resolves the configured priority tier for a combined score.
+ * Boundaries stay as configured: [0, 3) Low, [3, 7) Moderate, [7, 10] High.
+ *
+ * @param {number} score - Combined score (0-10 range)
+ * @returns {{min: number, max: number, label: string, color: string}} - Tier
+ */
+export function resolveScoreTier(score) {
+  const { ranges } = scoreInterpretationConfig;
+  const snapped = snapScore(score);
+  const lastIndex = ranges.length - 1;
+  return (
+    ranges.find(
+      (range, index) =>
+        snapped >= range.min && (snapped < range.max || index === lastIndex),
+    ) ?? ranges[0]
+  );
+}
+
+/**
+ * Formats a combined score so the number shown cannot contradict the tier label
+ * shown beside it. Rounding to two decimals alone reports 6.9966 as "7.00"
+ * next to "Moderate Priority"; the value is truncated towards its own tier
+ * instead of rounded across the boundary.
+ *
+ * @param {number} score - Combined score (0-10 range)
+ * @param {number} [round] - Decimal places, defaulting to the configured value
+ * @returns {string} - Formatted score, or '' when no score is available
+ */
+export function formatScoreForTier(
+  score,
+  round = scoreInterpretationConfig.standardRounding,
+) {
+  if (!Number.isFinite(score)) return '';
+  const snapped = snapScore(score);
+  const tier = resolveScoreTier(snapped);
+  const factor = 10 ** round;
+  let shown = Math.round(snapped * factor) / factor;
+  if (shown >= tier.max && snapped < tier.max) {
+    shown = Math.floor(snapped * factor) / factor;
+  }
+  if (shown < tier.min) {
+    shown = Math.ceil(snapped * factor) / factor;
+  }
+  return shown.toFixed(round);
 }
 
 /**

@@ -14,10 +14,10 @@
         {{ platformsConfig.uiText.menuTitle }}
       </v-btn>
     </template>
-    
+
     <v-list density="compact" width="320">
       <v-list-subheader>Connect with researchers studying:</v-list-subheader>
-      
+
       <v-list-item
         v-for="platform in platformsConfig.primaryPlatforms"
         :key="platform.id"
@@ -33,11 +33,11 @@
           <v-icon size="small">mdi-open-in-new</v-icon>
         </template>
       </v-list-item>
-      
+
       <v-divider class="my-2"></v-divider>
-      
+
       <v-list-subheader>Additional platforms:</v-list-subheader>
-      
+
       <v-list-item
         v-for="platform in platformsConfig.additionalPlatforms"
         :key="platform.id"
@@ -53,9 +53,9 @@
           <v-icon size="small">mdi-open-in-new</v-icon>
         </template>
       </v-list-item>
-      
+
       <v-divider class="my-2"></v-divider>
-      
+
       <v-list-item
         class="text-caption text-center"
         :title="`Learn more about collaboration platforms`"
@@ -82,7 +82,7 @@ import { collaborationPlatformsConfig } from '@/config/collaborationPlatformsCon
 
 export default {
   name: 'CollaborationLinks',
-  
+
   props: {
     /**
      * Gene symbol to use for platform links
@@ -91,7 +91,7 @@ export default {
       type: String,
       default: '',
     },
-    
+
     /**
      * Variant input string (optional)
      */
@@ -100,23 +100,33 @@ export default {
       default: '',
     },
   },
-  
+
   setup(props) {
     // Make config available to the template
     const platformsConfig = collaborationPlatformsConfig;
-    
+
     // Reactive ref to track if button should be active
     const isActive = computed(() => {
       // Debug the value to help diagnose issues
-      logService.debug('CollaborationLinks - geneSymbol computed check:', props.geneSymbol);
-      return !!props.geneSymbol && typeof props.geneSymbol === 'string' && props.geneSymbol.trim().length > 0;
+      logService.debug(
+        'CollaborationLinks - geneSymbol computed check:',
+        props.geneSymbol,
+      );
+      return (
+        !!props.geneSymbol &&
+        typeof props.geneSymbol === 'string' &&
+        props.geneSymbol.trim().length > 0
+      );
     });
-    
+
     // Watch for changes to geneSymbol prop for debugging
-    watch(() => props.geneSymbol, (newValue) => {
-      logService.debug('CollaborationLinks - geneSymbol changed:', newValue);
-    });
-    
+    watch(
+      () => props.geneSymbol,
+      (newValue) => {
+        logService.debug('CollaborationLinks - geneSymbol changed:', newValue);
+      },
+    );
+
     /**
      * Generate platform-specific URL with gene/variant parameters if supported
      * @param {Object} platform - Platform configuration object
@@ -127,18 +137,18 @@ export default {
       if (!props.geneSymbol) {
         return platform.url;
       }
-      
+
       try {
         // Handle different URL parameter formats for each platform
         if (platform.id === 'genematcher' && platform.geneParam) {
           // GeneMatcher accepts a gene parameter
-          const baseUrl = platform.url.endsWith('/') 
-            ? platform.url 
+          const baseUrl = platform.url.endsWith('/')
+            ? platform.url
             : `${platform.url}/`;
-            
+
           return `${baseUrl}?${platform.geneParam}=${props.geneSymbol}`;
         }
-        
+
         // Default to the basic URL if no special handling is needed
         return platform.url;
       } catch (error) {
@@ -146,7 +156,7 @@ export default {
         return platform.url;
       }
     };
-    
+
     return {
       platformsConfig,
       getPlatformUrl,

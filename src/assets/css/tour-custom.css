@@ -1,0 +1,162 @@
+/* src/assets/css/tour-custom.css */
+/*
+ * Custom styles for the driver.js guided tour.
+ *
+ * driver.js appends its popover to <body>, outside Vuetify's `.v-theme--*`
+ * element, so nothing here may depend on an ancestor theme class. Vuetify
+ * writes the variables of the ACTIVE theme to `:root`, and custom properties
+ * inherit, so reading them here follows light and dark automatically. The
+ * fallbacks mirror the light theme in `main.js` for the case where the tour is
+ * rendered before Vuetify's theme stylesheet exists.
+ */
+
+.driver-popover.nc-tour-popover {
+  --nc-tour-surface: rgb(var(--v-theme-surface, 255, 255, 255));
+  --nc-tour-text: rgba(
+    var(--v-theme-on-surface, 25, 59, 54),
+    var(--v-high-emphasis-opacity, 0.87)
+  );
+  --nc-tour-muted: rgba(
+    var(--v-theme-on-surface, 25, 59, 54),
+    var(--v-medium-emphasis-opacity, 0.6)
+  );
+  --nc-tour-primary: rgb(var(--v-theme-primary, 0, 107, 94));
+  --nc-tour-on-primary: rgb(var(--v-theme-on-primary, 255, 255, 255));
+  --nc-tour-subtle: rgba(var(--v-theme-on-surface, 25, 59, 54), 0.08);
+  --nc-tour-border: rgba(var(--v-theme-on-surface, 25, 59, 54), 0.24);
+
+  /* The popover sits outside `.v-application`, so the app font is restated. */
+  font-family: 'Source Sans 3', 'Segoe UI', sans-serif;
+  background-color: var(--nc-tour-surface);
+  color: var(--nc-tour-text);
+  max-width: min(400px, calc(100vw - 32px));
+  border-radius: 4px;
+  box-shadow:
+    0 3px 5px -1px rgba(0, 0, 0, 0.2),
+    0 6px 10px 0 rgba(0, 0, 0, 0.14),
+    0 1px 18px 0 rgba(0, 0, 0, 0.12);
+}
+
+/* Headings */
+.nc-tour-popover .driver-popover-title {
+  color: var(--nc-tour-primary);
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1.4;
+  /* Leave room for the "Skip Tour" control in the top-right corner. */
+  padding-right: 76px;
+}
+
+/* Body copy */
+.nc-tour-popover .driver-popover-description {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.nc-tour-popover .driver-popover-description p {
+  margin: 0 0 8px;
+}
+
+.nc-tour-popover .driver-popover-description p:last-child,
+.nc-tour-popover .driver-popover-description ul:last-child {
+  margin-bottom: 0;
+}
+
+.nc-tour-popover .driver-popover-description ul {
+  margin: 0 0 8px;
+  padding-left: 18px;
+}
+
+.nc-tour-popover .driver-popover-description code {
+  background-color: var(--nc-tour-subtle);
+  border-radius: 3px;
+  padding: 2px 4px;
+  font-size: 0.875em;
+}
+
+/* Footer buttons */
+.nc-tour-popover .driver-popover-footer {
+  margin-top: 14px;
+}
+
+.nc-tour-popover .driver-popover-footer-btn {
+  background-color: transparent;
+  color: var(--nc-tour-primary);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 6px 14px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  transition:
+    background-color 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.nc-tour-popover .driver-popover-prev-btn {
+  border-color: var(--nc-tour-border);
+}
+
+.nc-tour-popover .driver-popover-next-btn {
+  background-color: var(--nc-tour-primary);
+  color: var(--nc-tour-on-primary);
+}
+
+.nc-tour-popover .driver-popover-footer-btn:hover,
+.nc-tour-popover .driver-popover-footer-btn:focus-visible {
+  background-color: var(--nc-tour-subtle);
+}
+
+.nc-tour-popover .driver-popover-next-btn:hover,
+.nc-tour-popover .driver-popover-next-btn:focus-visible {
+  background-color: var(--nc-tour-primary);
+  opacity: 0.85;
+}
+
+/* Skip control: labelled text rather than a bare icon (see useTour.js) */
+.nc-tour-popover .driver-popover-close-btn {
+  width: auto;
+  height: auto;
+  top: 12px;
+  right: 12px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: var(--nc-tour-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.nc-tour-popover .driver-popover-close-btn:hover,
+.nc-tour-popover .driver-popover-close-btn:focus-visible {
+  background-color: var(--nc-tour-subtle);
+  color: var(--nc-tour-text);
+}
+
+.nc-tour-popover .driver-popover-footer-btn:focus-visible,
+.nc-tour-popover .driver-popover-close-btn:focus-visible {
+  outline: 2px solid var(--nc-tour-primary);
+  outline-offset: 2px;
+}
+
+/*
+ * Arrow colour. Each side class keeps three borders transparent, so only the
+ * visible border of that side may be recoloured.
+ */
+.nc-tour-popover .driver-popover-arrow-side-top {
+  border-top-color: var(--nc-tour-surface);
+}
+
+.nc-tour-popover .driver-popover-arrow-side-bottom {
+  border-bottom-color: var(--nc-tour-surface);
+}
+
+.nc-tour-popover .driver-popover-arrow-side-left {
+  border-left-color: var(--nc-tour-surface);
+}
+
+.nc-tour-popover .driver-popover-arrow-side-right {
+  border-right-color: var(--nc-tour-surface);
+}

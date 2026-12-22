@@ -1,6 +1,8 @@
 <template>
   <teleport to="head">
-    <component :is="'script'" type="application/ld+json">{{ jsonLdString }}</component>
+    <component :is="'script'" type="application/ld+json">{{
+      jsonLdString
+    }}</component>
   </teleport>
 </template>
 
@@ -10,8 +12,8 @@ import { computed } from 'vue';
 const props = defineProps({
   data: {
     type: [Object, Array],
-    required: true
-  }
+    required: true,
+  },
 });
 
 const jsonLdString = computed(() => {

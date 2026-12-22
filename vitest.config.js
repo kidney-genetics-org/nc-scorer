@@ -37,6 +37,15 @@ export default defineConfig({
         'scripts/vuetify-motion.js',
       ],
       exclude: ['src/assets/**', 'src/styles/**'],
+      // Ratchet: set just below the levels measured on this tree (statements
+      // 86.82, branches 82.48, functions 81.29, lines 87.96) so coverage
+      // cannot silently fall, without failing the suite today.
+      thresholds: {
+        statements: 86,
+        branches: 82,
+        functions: 81,
+        lines: 87,
+      },
     },
   },
 });

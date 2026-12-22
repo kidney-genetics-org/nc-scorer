@@ -20,8 +20,8 @@ identifiers:
     value: '10.1101/2025.09.29.25336840'
     description: 'Primary research preprint on medRxiv'
   - type: url
-    value: 'https://github.com/kidney-genetics-org/nc-scorer/releases/tag/v3.7.0'
-    description: 'NC-Scorer v3.7.0 software release'
+    value: 'https://github.com/kidney-genetics-org/nc-scorer/releases/tag/v3.7.2'
+    description: 'NC-Scorer v3.7.2 software release'
   - type: url
     value: 'https://github.com/kidney-genetics-org/nc-scorer'
     description: 'NC-Scorer web application and CLI repository'

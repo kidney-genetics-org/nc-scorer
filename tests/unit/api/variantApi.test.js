@@ -1,4 +1,3 @@
-/* global console */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import axios from 'axios';
@@ -260,6 +259,94 @@ describe('queryVariant', () => {
     ]);
     await queryVariant('NM_TEST:c.1A>G');
     expect(coordinateCache.getVcf('NM_TEST:c.1A>G')).toBeNull();
+  });
+
+  it('persists the prioritized gene symbol, not the first of all transcripts', async () => {
+    variantLinker.analyzeVariant.mockResolvedValueOnce([
+      {
+        annotationData: [
+          {
+            variantKey: '16-2138715-G-A',
+            // VEP returns every overlapping gene, sorted alphabetically.
+            gene_symbol: ['MIR1225', 'MIR6511B1', 'PKD1'],
+            transcript_consequences: [
+              { gene_symbol: 'MIR6511B1', impact: 'MODIFIER' },
+              { gene_symbol: 'MIR1225', impact: 'MODIFIER' },
+              {
+                gene_symbol: 'PKD1',
+                impact: 'MODERATE',
+                mane: 'MANE_Select',
+              },
+            ],
+          },
+        ],
+      },
+    ]);
+    await queryVariant('NM_001009944.3:c.11698G>A');
+    expect(coordinateCache.getGeneSymbol('NM_001009944.3:c.11698G>A')).toBe(
+      'PKD1',
+    );
+  });
+
+  it('keeps a single retry budget instead of multiplying variant-linker attempts', async () => {
+    vi.useFakeTimers();
+    const notifyRetry = vi.fn();
+    useNotifications.mockReturnValue({ notifyRetry, notifySuccess: vi.fn() });
+    const error = Object.assign(new Error('Service unavailable'), {
+      response: { status: 503, headers: {} },
+    });
+    variantLinker.analyzeVariant.mockRejectedValue(error);
+    await Promise.all([
+      expect(queryVariant('1-100-A-G')).rejects.toBe(error),
+      vi.runAllTimersAsync(),
+    ]);
+    // One initial attempt plus two outer retries, with variant-linker's own
+    // retry loop disabled, bounds a terminal failure at three HTTP rounds.
+    // Two is deliberate: Ensembl returning 503 twice in a row under load is
+    // ordinary, so a single retry failed requests that used to succeed. The
+    // old nested layers made 20 requests over 67.6 s for the same failure.
+    expect(variantLinker.analyzeVariant).toHaveBeenCalledTimes(3);
+    expect(
+      variantLinker.analyzeVariant.mock.calls[0][0].requestOptions.maxRetries,
+    ).toBe(0);
+    expect(notifyRetry).toHaveBeenCalledWith(
+      '1-100-A-G',
+      1,
+      'Service unavailable',
+      2,
+    );
+  });
+
+  it('waits for the server cooldown instead of re-requesting immediately', async () => {
+    vi.useFakeTimers();
+    const error = Object.assign(new Error('Too many requests'), {
+      response: { status: 429, headers: { 'retry-after': '2' } },
+    });
+    variantLinker.analyzeVariant
+      .mockRejectedValueOnce(error)
+      .mockResolvedValueOnce({ annotationData: [] });
+    const pending = queryVariant('1-100-A-G');
+    await vi.advanceTimersByTimeAsync(500);
+    expect(variantLinker.analyzeVariant).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(variantLinker.analyzeVariant).toHaveBeenCalledTimes(2);
+    await expect(pending).resolves.toMatchObject({
+      data: { annotationData: [] },
+    });
+  });
+
+  it('stops retrying as soon as the caller aborts', async () => {
+    vi.useFakeTimers();
+    const controller = new AbortController();
+    const error = Object.assign(new Error('Service unavailable'), {
+      response: { status: 503, headers: {} },
+    });
+    variantLinker.analyzeVariant.mockRejectedValue(error);
+    const pending = queryVariant('1-100-A-G', { signal: controller.signal });
+    await vi.advanceTimersByTimeAsync(1);
+    controller.abort();
+    await expect(pending).rejects.toBe(error);
+    expect(variantLinker.analyzeVariant).toHaveBeenCalledTimes(1);
   });
 
   it('forwards AbortSignal in requestOptions to analyzeVariant', async () => {

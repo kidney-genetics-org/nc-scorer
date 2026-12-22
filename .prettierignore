@@ -1,0 +1,13 @@
+dist/
+coverage/
+node_modules/
+docs/.vitepress/cache/
+docs/.vitepress/dist/
+package-lock.json
+CHANGELOG.md
+public/
+design/img-source/
+
+# Local tooling state (gitignored)
+.claude/
+.worktrees/

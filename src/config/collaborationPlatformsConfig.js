@@ -23,13 +23,14 @@ export const collaborationPlatformsConfig = {
       color: 'secondary',
     },
   ],
-  
+
   // Additional platforms that may be of interest
   additionalPlatforms: [
     {
       id: 'decipher',
       name: 'DECIPHER',
-      description: 'Database for sharing and comparing phenotypic and genotypic data',
+      description:
+        'Database for sharing and comparing phenotypic and genotypic data',
       url: 'https://www.deciphergenomics.org/',
       icon: 'mdi-database',
       color: 'info',
@@ -43,11 +44,11 @@ export const collaborationPlatformsConfig = {
       color: 'info',
     },
   ],
-  
+
   // Text for menu and tooltips
   uiText: {
     menuTitle: 'Find Collaborators',
     buttonTooltip: 'Connect with researchers studying similar genes/variants',
     learnMoreLink: '/docs/collaboration-platforms',
-  }
+  },
 };

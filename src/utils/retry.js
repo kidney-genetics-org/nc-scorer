@@ -15,6 +15,8 @@
  * @param {Function} options.onRetry - Optional callback for retry attempts (receives error, attempt)
  * @param {Function} options.onSuccess - Optional callback when the function succeeds after retries
  * @param {Object} options.retryState - Optional external state object to track retries across components
+ * @param {AbortSignal} options.signal - Optional signal; aborting stops the retry loop immediately
+ * @param {number} options.maxRetryAfterDelay - Upper bound honoured for a server Retry-After header (default: 60000)
  * @returns {Promise} - The result of the function call
  */
 export async function retryWithBackoff(fn, options = {}) {
@@ -39,10 +41,12 @@ export async function retryWithBackoff(fn, options = {}) {
     maxRetries = 4, // Cap at maximum 4 retries
     initialDelay = 1000, // Start with 1 second
     maxDelay = 16000, // Max delay of 16 seconds (2^4 * 1000)
+    maxRetryAfterDelay = 60000, // Ceiling for a server-provided cooldown
     errorConfig = {},
     shouldRetry = null, // If null, use the default logic
     onRetry = null,
     onSuccess = null,
+    signal = null, // Optional AbortSignal; aborting ends the retry loop
     retryState = { attempts: 0, lastError: null },
   } = options;
 
@@ -86,24 +90,82 @@ export async function retryWithBackoff(fn, options = {}) {
         });
       }
 
-      // If error isn't retryable, throw
-      if (!shouldRetryError) {
+      // If error isn't retryable, or the caller cancelled, throw
+      if (!shouldRetryError || signal?.aborted) {
         throw error;
       }
 
-      // Calculate delay with exponential backoff, but cap at maxDelay
-      const delay = Math.min(
+      // Calculate delay with exponential backoff, but cap at maxDelay. A
+      // server cooldown is a minimum wait, so Retry-After overrides the
+      // exponential schedule rather than being capped by it.
+      const backoff = Math.min(
         initialDelay * Math.pow(2, attempts - 1),
         maxDelay,
       );
+      const cooldown = Math.min(
+        parseRetryAfter(error?.response?.headers),
+        maxRetryAfterDelay,
+      );
+      const delay = Math.max(backoff, cooldown);
 
       // Call the onRetry callback
-      if (typeof onRetry === 'function') onRetry(error, attempts);
+      if (typeof onRetry === 'function') onRetry(error, attempts, maxRetries);
 
-      // Wait for the calculated delay
-      await new Promise((resolve) => setTimeout(resolve, delay));
+      // Wait for the calculated delay, ending early if the caller cancels
+      await sleep(delay, signal);
+      if (signal?.aborted) {
+        throw error;
+      }
     }
   }
+}
+
+/**
+ * Wait for a delay, resolving early when an optional signal aborts.
+ *
+ * @param {number} ms - Delay in milliseconds
+ * @param {AbortSignal|null} signal - Optional cancellation signal
+ * @returns {Promise<void>} Resolves after the delay or on abort
+ */
+function sleep(ms, signal) {
+  return new Promise((resolve) => {
+    if (!signal) {
+      setTimeout(resolve, ms);
+      return;
+    }
+    const finish = () => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, ms);
+    signal.addEventListener('abort', finish, { once: true });
+  });
+}
+
+/**
+ * Read a server cooldown from response headers.
+ *
+ * Supports delay-seconds (including the fractional seconds Ensembl returns)
+ * and the HTTP-date form, from either a plain object or AxiosHeaders.
+ *
+ * @param {Object} headers - Response headers from a failed request
+ * @returns {number} Cooldown in milliseconds, 0 when absent or malformed
+ */
+function parseRetryAfter(headers) {
+  if (!headers) return 0;
+  const value =
+    typeof headers.get === 'function'
+      ? headers.get('retry-after')
+      : (headers['retry-after'] ?? headers['Retry-After']);
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && value > 0 ? value * 1000 : 0;
+  }
+  if (typeof value !== 'string') return 0;
+  const trimmed = value.trim();
+  if (/^\d+(?:\.\d+)?$/.test(trimmed)) return Number(trimmed) * 1000;
+  const until = Date.parse(trimmed);
+  return Number.isNaN(until) ? 0 : Math.max(0, until - Date.now());
 }
 
 /**

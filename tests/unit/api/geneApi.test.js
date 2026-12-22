@@ -17,56 +17,104 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
+// The published indices are sorted independently: symbols alphabetically,
+// HGNC IDs numerically. These fixtures reproduce that, so a positional pairing
+// of the two files produces wrong gene associations.
+const summaryRows = [
+  { symbol: 'PPP2CA', hgncIdInt: 9299, ngs: 0.917 },
+  { symbol: 'COL4A5', hgncIdInt: 2207, ngs: 0.74 },
+  { symbol: 'C9orf72', hgncIdInt: 28337, ngs: 0.52 },
+  { symbol: 'PKD1', hgncIdInt: 9008, ngs: 0.93 },
+];
+
+const mockSummary = (rows = summaryRows) => {
+  axios.get.mockImplementation(async (url) => {
+    if (url === geneApiConfig.geneInfoSummaryUrl) return { data: rows };
+    throw new Error(`unexpected request: ${url}`);
+  });
+};
+
 describe('gene search indices', () => {
-  it('combines symbol and HGNC indices and reuses the cached result', async () => {
-    axios.get.mockImplementation(async (url) => ({
-      data:
-        url === geneApiConfig.symbolsIndexUrl
-          ? ['PKD1', 'COL4A5']
-          : ['9008', '2207'],
-    }));
+  it('pairs each symbol with its own HGNC ID from the gene info summary', async () => {
+    mockSummary();
     const apiCache = useApiCache();
     const result = await fetchGeneSearchIndices({ apiCache });
-    expect(result.hgncToSymbolMap).toEqual({ 9008: 'PKD1', 2207: 'COL4A5' });
+
+    expect(result.hgncToSymbolMap).toEqual({
+      9299: 'PPP2CA',
+      2207: 'COL4A5',
+      28337: 'C9orf72',
+      9008: 'PKD1',
+    });
     expect(result.combinedItems).toEqual([
-      { symbol: 'PKD1', hgncId: '9008', display: 'PKD1 (HGNC:9008)' },
+      { symbol: 'C9orf72', hgncId: '28337', display: 'C9orf72 (HGNC:28337)' },
       { symbol: 'COL4A5', hgncId: '2207', display: 'COL4A5 (HGNC:2207)' },
+      { symbol: 'PKD1', hgncId: '9008', display: 'PKD1 (HGNC:9008)' },
+      { symbol: 'PPP2CA', hgncId: '9299', display: 'PPP2CA (HGNC:9299)' },
     ]);
-    expect(await fetchGeneSearchIndices({ apiCache })).toEqual(result);
-    expect(axios.get).toHaveBeenCalledTimes(2);
+    expect(Object.keys(result).sort()).toEqual([
+      'combinedItems',
+      'hgncToSymbolMap',
+    ]);
   });
 
-  it.each([
-    [
-      ['PKD1', 'COL4A5'],
-      ['9008'],
-      { symbol: 'COL4A5', hgncId: null, display: 'COL4A5' },
-    ],
-    [
-      ['PKD1'],
-      ['9008', '2207'],
-      { symbol: 'PKD1', hgncId: '9008', display: 'PKD1 (HGNC:9008)' },
-    ],
-  ])(
-    'handles unequal index lengths without inventing gene associations',
-    async (symbols, ids, last) => {
-      axios.get.mockImplementation(async (url) => ({
-        data: url === geneApiConfig.symbolsIndexUrl ? symbols : ids,
-      }));
-      const result = await fetchGeneSearchIndices();
-      expect(result.combinedItems.at(-1)).toEqual(last);
-      expect(result.hgncToSymbolMap['2207']).toBeUndefined();
-    },
-  );
+  it('keeps the derived index out of sessionStorage', async () => {
+    mockSummary();
+    const apiCache = useApiCache();
+    await fetchGeneSearchIndices({ apiCache });
+    const persisted = JSON.parse(
+      sessionStorage.getItem('nc-scorer-api-cache-v3') ?? '{}',
+    );
+    const keys = Object.keys(persisted);
+    // Neither the multi-megabyte summary nor the index derived from it is
+    // persisted: together they exceeded the sessionStorage quota, which made
+    // every later cache write fail and left nothing stored at all.
+    expect(keys.some((key) => key.startsWith('gene-scores-all'))).toBe(false);
+    expect(keys.some((key) => key.startsWith('gene-search-indices'))).toBe(
+      false,
+    );
+  });
+
+  it('reuses the summary download already made for the score table', async () => {
+    mockSummary();
+    const apiCache = useApiCache();
+    const result = await fetchGeneSearchIndices({ apiCache });
+    expect(await fetchGeneSearchIndices({ apiCache })).toEqual(result);
+    await fetchAllGeneScores({ apiCache });
+    expect(axios.get).toHaveBeenCalledTimes(1);
+    expect(axios.get).toHaveBeenCalledWith(
+      geneApiConfig.geneInfoSummaryUrl,
+      expect.objectContaining({ timeout: 15000 }),
+    );
+  });
+
+  it('skips rows without a usable symbol or HGNC ID', async () => {
+    mockSummary([
+      { symbol: 'PKD1', hgncIdInt: 9008 },
+      { symbol: '   ', hgncIdInt: 1 },
+      { hgncIdInt: 2 },
+      { symbol: 'NOID', hgncIdInt: null },
+      null,
+    ]);
+    const result = await fetchGeneSearchIndices();
+    expect(result.combinedItems.map((item) => item.symbol)).toEqual([
+      'NOID',
+      'PKD1',
+    ]);
+    expect(result.combinedItems).toContainEqual({
+      symbol: 'NOID',
+      hgncId: null,
+      display: 'NOID',
+    });
+    expect(result.hgncToSymbolMap).toEqual({ 9008: 'PKD1' });
+  });
 
   it('bypasses saved indices on an explicit refresh', async () => {
     const apiCache = useApiCache();
-    axios.get.mockImplementation(async (url) => ({
-      data: url === geneApiConfig.symbolsIndexUrl ? ['PKD1'] : ['9008'],
-    }));
+    mockSummary();
     await fetchGeneSearchIndices({ apiCache });
     await fetchGeneSearchIndices({ apiCache, skipCache: true });
-    expect(axios.get).toHaveBeenCalledTimes(4);
+    expect(axios.get).toHaveBeenCalledTimes(2);
   });
 
   it('surfaces unavailable indices without caching a partial search list', async () => {
@@ -158,7 +206,47 @@ describe('fetchGeneDetails', () => {
     await fetchGeneDetails(' pkd1 ');
     expect(axios.get).toHaveBeenCalledWith(
       `${geneApiConfig.geneDetailsBaseUrl}PKD1.json`,
+      expect.objectContaining({ timeout: 15000 }),
     );
+  });
+
+  it.each([
+    ['C9orf72', 'C9orf72'],
+    ['c9orf72', 'C9orf72'],
+    ['C9ORF72', 'C9orf72'],
+    [' cxorf51a ', 'CXorf51A'],
+    ['C1orf43', 'C1orf43'],
+    ['PKD1', 'PKD1'],
+    [' pkd1 ', 'PKD1'],
+    ['COL4A5', 'COL4A5'],
+    ['ORF1AB', 'ORF1AB'],
+    ['C9ORFEUS', 'C9ORFEUS'],
+  ])(
+    'requests the canonical case of %j as %s',
+    async (input, canonicalSymbol) => {
+      axios.get.mockResolvedValueOnce({ data: { symbol: canonicalSymbol } });
+      await fetchGeneDetails(input);
+      expect(axios.get).toHaveBeenCalledWith(
+        `${geneApiConfig.geneDetailsBaseUrl}${canonicalSymbol}.json`,
+        expect.objectContaining({ timeout: 15000 }),
+      );
+    },
+  );
+
+  it('keeps one cache entry for every spelling of a mixed-case symbol', async () => {
+    const apiCache = useApiCache();
+    axios.get.mockResolvedValue({ data: { symbol: 'C9orf72' } });
+    expect(
+      (await fetchGeneDetails('c9orf72', { apiCache })).source.fromCache,
+    ).toBe(false);
+    expect(
+      (await fetchGeneDetails('C9ORF72', { apiCache })).source.fromCache,
+    ).toBe(true);
+    expect(
+      (await fetchGeneDetails('C9orf72', { apiCache })).source.fromCache,
+    ).toBe(true);
+    expect(axios.get).toHaveBeenCalledTimes(1);
+    expect(apiCache.stats.value.itemCount).toBe(1);
   });
 
   it('encodes the symbol as one URL segment', async () => {
@@ -166,6 +254,7 @@ describe('fetchGeneDetails', () => {
     await fetchGeneDetails('../other?x=y#fragment');
     expect(axios.get).toHaveBeenCalledWith(
       `${geneApiConfig.geneDetailsBaseUrl}..%2FOTHER%3FX%3DY%23FRAGMENT.json`,
+      expect.objectContaining({ timeout: 15000 }),
     );
   });
 

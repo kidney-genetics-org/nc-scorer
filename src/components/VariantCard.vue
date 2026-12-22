@@ -140,6 +140,37 @@
       <v-alert v-if="scoreError" type="error" variant="tonal" class="mb-3">
         {{ scoreError }}
       </v-alert>
+      <v-alert
+        v-if="activeTab === 0 ? refMismatch : refMismatch2"
+        type="warning"
+        variant="tonal"
+        class="mb-3"
+      >
+        Reference allele mismatch: the annotation reports the submitted
+        reference allele
+        <strong>{{
+          (activeTab === 0 ? refMismatch : refMismatch2).given
+        }}</strong>
+        but used
+        <strong>{{
+          (activeTab === 0 ? refMismatch : refMismatch2).used
+        }}</strong>
+        for this position. Check the coordinates and genome assembly: a
+        reference allele that does not match the assembly changes the predicted
+        consequence and the variant score.
+      </v-alert>
+      <v-alert
+        v-if="activeTab === 0 ? caddDefaultUsed : caddDefaultUsed2"
+        type="info"
+        variant="tonal"
+        class="mb-3"
+      >
+        No CADD score was returned for this variant, so the variant score used
+        the default CADD of {{ CADD_DEFAULT }} (the training-set median). The
+        variant score is therefore less specific than for a variant with a
+        measured CADD score.
+      </v-alert>
+
       <!-- Add tabs for compound heterozygous variants -->
       <v-tabs v-if="hasSecondVariant" v-model="activeTab" class="mb-4" grow>
         <v-tab :value="0">
@@ -319,7 +350,7 @@
                 :key="freqKey"
                 :config="config"
                 :value="
-                  (activeTab === 0 ? frequencyExtracted : frequencyExtracted2)[
+                  (activeTab === 0 ? frequencyDisplay : frequencyDisplay2)[
                     freqKey
                   ]
                 "
@@ -360,17 +391,16 @@
             hide-details
             class="mb-3"
           >
-            <!-- Corrected v-slot:item -->
             <template v-slot:item="{ item, props }">
               <v-list-item
                 v-bind="props"
                 :title="item.title"
-                :class="{ 'font-weight-bold': item.mane }"
+                :class="{ 'font-weight-bold': item.raw.mane }"
               >
                 <!-- Add visual indicator for MANE Select transcripts -->
                 <template v-slot:prepend>
                   <v-icon
-                    v-if="item.mane"
+                    v-if="item.raw.mane"
                     color="primary"
                     size="small"
                     class="mr-2"
@@ -384,40 +414,34 @@
                   <!-- Placeholder for alignment -->
                 </template>
 
-                <!-- Add external link to the title -->
-                <template v-slot:title>
-                  <div class="d-flex align-center">
-                    <a
-                      :href="
-                        generateExternalLink(
-                          item.value,
-                          externalDbUrls.ensemblTranscript,
-                        )
-                      "
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="external-link"
-                      @click.stop
-                    >
-                      {{ item.title }}
-                      <v-icon size="x-small" class="ml-1"
-                        >mdi-open-in-new</v-icon
-                      >
-                    </a>
-                  </div>
-                </template>
-
-                <!-- Add impact badges -->
+                <!-- Impact badge and an Ensembl link that does not select -->
                 <template v-slot:append>
                   <v-chip
-                    v-if="item.impact"
+                    v-if="item.raw.impact"
                     size="small"
-                    :color="getImpactColor(item.impact)"
+                    :color="getImpactColor(item.raw.impact)"
                     class="ml-2"
                     density="compact"
                   >
-                    {{ item.impact }}
+                    {{ item.raw.impact }}
                   </v-chip>
+                  <v-btn
+                    :href="
+                      generateExternalLink(
+                        item.value,
+                        externalDbUrls.ensemblTranscript,
+                      )
+                    "
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    icon="mdi-open-in-new"
+                    variant="text"
+                    size="small"
+                    class="ml-2"
+                    :title="`View ${item.title} in Ensembl`"
+                    :aria-label="`View ${item.title} in Ensembl`"
+                    @click.stop
+                  ></v-btn>
                 </template>
               </v-list-item>
             </template>
@@ -463,6 +487,10 @@ import {
   externalDbUrls,
 } from '@/config/variantAnnotationConfig.js';
 import { variantFrequencyConfig } from '@/config/variantFrequencyConfig.js';
+import {
+  extractMaxFrequencies,
+  formatFrequencyMap,
+} from '@/utils/frequencyUtils.js';
 import { variantScoreConfig } from '@/config/variantScoreConfig.js';
 import { getColor, formatValue } from '@/utils/format.js';
 import useRetryState from '@/composables/useRetryState.js';
@@ -474,6 +502,24 @@ import {
 import { scoreInterpretationConfig } from '@/config/scoreInterpretationConfig.js';
 import { API_CACHE_KEY } from '@/composables/useApiCache';
 import { parseUnitScore } from '@/utils/scoringUtils.js';
+import variantScoreVariableConfig from '@/config/scoring/nephro_variant_score/variable_assignment_config.json';
+
+/**
+ * CADD default used by the variant score when VEP returns none. Read from the
+ * scoring configuration so the card can never quote a stale value.
+ */
+const CADD_DEFAULT = (() => {
+  const assignment =
+    variantScoreVariableConfig?.variables?.[
+      'transcript_consequences.*.cadd_phred'
+    ];
+  const match =
+    typeof assignment === 'string'
+      ? assignment.match(/default:([\d.eE+-]+)/)
+      : null;
+  const parsed = match ? Number(match[1]) : Number(assignment?.default);
+  return Number.isFinite(parsed) ? parsed : null;
+})();
 
 export default {
   name: 'VariantCard',
@@ -556,7 +602,12 @@ export default {
 
     // Helper function to extract annotation summary including genomic position
     const getAnnotationSummary = (apiResult) => {
-      logService.debug('getAnnotationSummary input:', apiResult);
+      // Identifiers and counts only: this runs inside a computed, and the
+      // full annotation is ~95 kB, which the log service deep-clones.
+      logService.debug('getAnnotationSummary input:', {
+        annotationCount: apiResult?.annotationData?.length ?? 0,
+        variantKey: apiResult?.variantKey ?? null,
+      });
 
       const summary = {
         most_severe_consequence: 'N/A',
@@ -577,8 +628,9 @@ export default {
         const topLevel = apiResult; // Also check top-level response data
 
         logService.debug('Processing annotation:', {
-          anno_data: anno,
-          top_level: topLevel,
+          most_severe_consequence: anno?.most_severe_consequence ?? null,
+          transcript_count: anno?.transcript_consequences?.length ?? 0,
+          colocated_count: anno?.colocated_variants?.length ?? 0,
           has_variant_key: !!topLevel.variantKey,
           has_region: !!(topLevel.seq_region_name && topLevel.start),
         });
@@ -715,6 +767,48 @@ export default {
       );
     });
 
+    /**
+     * Report a reference-allele discrepancy when the annotation exposes one.
+     * VEP returns `given_ref` (the submitted reference) and `used_ref` (the
+     * reference it annotated against) on each transcript consequence; the two
+     * differ only when the submitted allele was corrected.
+     *
+     * @param {Array} transcripts - Transcript consequences for one variant.
+     * @returns {{given: string, used: string}|null} The first discrepancy found.
+     */
+    const findRefMismatch = (transcripts) => {
+      for (const tc of transcripts || []) {
+        const given = tc?.given_ref;
+        const used = tc?.used_ref;
+        if (given && used && given !== used) return { given, used };
+      }
+      return null;
+    };
+    const refMismatch = computed(() =>
+      findRefMismatch(transcriptOptions.value),
+    );
+    const refMismatch2 = computed(() =>
+      findRefMismatch(transcriptOptions2.value),
+    );
+
+    /**
+     * The variant score imputes a CADD score when VEP returns none, which
+     * changes the score materially; say so instead of only showing "NA".
+     *
+     * @param {Array} transcripts - Transcript consequences for one variant.
+     * @returns {boolean} True when no transcript carries a CADD score.
+     */
+    const usesDefaultCadd = (transcripts) =>
+      Array.isArray(transcripts) &&
+      transcripts.length > 0 &&
+      !transcripts.some((tc) => Number.isFinite(Number(tc?.cadd_phred)));
+    const caddDefaultUsed = computed(() =>
+      usesDefaultCadd(transcriptOptions.value),
+    );
+    const caddDefaultUsed2 = computed(() =>
+      usesDefaultCadd(transcriptOptions2.value),
+    );
+
     // Function to get color for impact badges
     const getImpactColor = (impact) => {
       const impactColors = {
@@ -759,31 +853,35 @@ export default {
       return getPrioritizedGeneSymbol(annotationSummary.value.fullAnnotation);
     });
 
-    // Compute frequency data from the first colocated variant.
-    const frequencyData = computed(() => {
-      if (
-        result.value &&
-        result.value.annotationData &&
-        result.value.annotationData.length > 0 &&
-        result.value.annotationData[0].colocated_variants &&
-        result.value.annotationData[0].colocated_variants.length > 0 &&
-        result.value.annotationData[0].colocated_variants[0].frequencies
-      ) {
-        return result.value.annotationData[0].colocated_variants[0].frequencies;
-      }
-      return null;
-    });
+    /**
+     * HGNC identifier of the prioritized gene. The annotation's hgnc_id field
+     * lists every gene near the variant, so exports must not take the first.
+     *
+     * @param {Array} transcripts - Transcript consequences for one variant.
+     * @param {string} symbol - The prioritized gene symbol.
+     * @returns {string} The matching HGNC id, or an empty string.
+     */
+    const findHgncId = (transcripts, symbol) => {
+      if (!symbol) return '';
+      const match = (transcripts || []).find(
+        (tc) => tc?.gene_symbol === symbol && tc?.hgnc_id,
+      );
+      return match?.hgnc_id ? String(match.hgnc_id) : '';
+    };
+    const prioritizedHgncId = computed(() =>
+      findHgncId(transcriptOptions.value, prioritizedGeneSymbol.value),
+    );
 
-    // Extract the first nested object value from frequencies (regardless of its key).
-    const frequencyExtracted = computed(() => {
-      if (frequencyData.value && typeof frequencyData.value === 'object') {
-        const keys = Object.keys(frequencyData.value);
-        if (keys.length > 0) {
-          return frequencyData.value[keys[0]];
-        }
-      }
-      return null;
-    });
+    // Maximum frequency per population across every co-located record, the
+    // same aggregation the variant score uses.
+    const frequencyExtracted = computed(() =>
+      extractMaxFrequencies(result.value?.annotationData?.[0]),
+    );
+
+    // Display strings keep rare alleles readable instead of showing "0.00".
+    const frequencyDisplay = computed(() =>
+      formatFrequencyMap(frequencyExtracted.value),
+    );
 
     // Compute visible frequency config entries.
     const visibleFrequencyConfig = computed(() => {
@@ -820,30 +918,17 @@ export default {
       return getPrioritizedGeneSymbol(annotationSummary2.value.fullAnnotation);
     });
 
-    const frequencyData2 = computed(() => {
-      if (
-        result2.value &&
-        result2.value.annotationData &&
-        result2.value.annotationData.length > 0 &&
-        result2.value.annotationData[0].colocated_variants &&
-        result2.value.annotationData[0].colocated_variants.length > 0 &&
-        result2.value.annotationData[0].colocated_variants[0].frequencies
-      ) {
-        return result2.value.annotationData[0].colocated_variants[0]
-          .frequencies;
-      }
-      return null;
-    });
+    const prioritizedHgncId2 = computed(() =>
+      findHgncId(transcriptOptions2.value, prioritizedGeneSymbol2.value),
+    );
 
-    const frequencyExtracted2 = computed(() => {
-      if (frequencyData2.value && typeof frequencyData.value === 'object') {
-        const keys = Object.keys(frequencyData2.value);
-        if (keys.length > 0) {
-          return frequencyData2.value[keys[0]];
-        }
-      }
-      return null;
-    });
+    const frequencyExtracted2 = computed(() =>
+      extractMaxFrequencies(result2.value?.annotationData?.[0]),
+    );
+
+    const frequencyDisplay2 = computed(() =>
+      formatFrequencyMap(frequencyExtracted2.value),
+    );
 
     const scoreSummary2 = computed(() => {
       if (
@@ -1101,12 +1186,16 @@ export default {
             prioritizedGeneSymbol: prioritizedGeneSymbol.value, // Use primary prioritized symbol
             frequencyExtracted: frequencyExtracted.value,
             selectedTranscript: selectedTranscript.value,
+            caddDefaultUsed: caddDefaultUsed.value,
+            prioritizedHgncId: prioritizedHgncId.value,
             // Optionally include second variant's data if needed by parent
             secondVariantData: {
               geneSummary: annotationSummary2.value,
               prioritizedGeneSymbol: prioritizedGeneSymbol2.value,
               frequencyExtracted: frequencyExtracted2.value,
               selectedTranscript: selectedTranscript2.value,
+              caddDefaultUsed: caddDefaultUsed2.value,
+              prioritizedHgncId: prioritizedHgncId2.value,
             },
           });
         }
@@ -1120,6 +1209,8 @@ export default {
             prioritizedGeneSymbol: prioritizedGeneSymbol.value,
             frequencyExtracted: frequencyExtracted.value, // Include frequency data
             selectedTranscript: selectedTranscript.value, // Include selected transcript data
+            caddDefaultUsed: caddDefaultUsed.value,
+            prioritizedHgncId: prioritizedHgncId.value,
           });
         }
       }
@@ -1127,6 +1218,11 @@ export default {
 
     return {
       scoreError,
+      refMismatch,
+      refMismatch2,
+      caddDefaultUsed,
+      caddDefaultUsed2,
+      CADD_DEFAULT,
       // UI Control
       activeTab,
       hasSecondVariant,
@@ -1142,8 +1238,10 @@ export default {
       result,
       annotationSummary,
       frequencyExtracted,
+      frequencyDisplay,
       scoreSummary,
       prioritizedGeneSymbol,
+      prioritizedHgncId,
       isMaxRetriesError,
       showCacheIndicator,
       fromCache,
@@ -1160,8 +1258,10 @@ export default {
       result2,
       annotationSummary2,
       frequencyExtracted2,
+      frequencyDisplay2,
       scoreSummary2,
       prioritizedGeneSymbol2,
+      prioritizedHgncId2,
       isMaxRetriesError2,
       showCacheIndicator2,
       fromCache2,

@@ -14,19 +14,9 @@
     "paths": {
       "@/*": ["src/*"]
     },
-    "types": [
-      "vite/client"
-    ],
+    "types": ["vite/client"],
     "lib": ["ESNext", "DOM", "DOM.Iterable"]
   },
-  "include": [
-    "src/**/*.js",
-    "src/**/*.vue",
-    "env.d.ts"
-  ],
-  "exclude": [
-    "node_modules",
-    "dist",
-    "docs"
-  ]
+  "include": ["src/**/*.js", "src/**/*.vue", "env.d.ts"],
+  "exclude": ["node_modules", "dist", "docs"]
 }

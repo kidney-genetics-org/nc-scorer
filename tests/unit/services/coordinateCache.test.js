@@ -1,4 +1,3 @@
-/* global localStorage */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 async function loadCache() {
@@ -21,7 +20,7 @@ describe('coordinate cache', () => {
   it.each(['null', '[]', '12', '{bad json'])(
     'recovers from malformed persisted data %s',
     async (stored) => {
-      localStorage.setItem('nc_scorer_coordinate_lru_cache_v2', stored);
+      localStorage.setItem('nc_scorer_coordinate_lru_cache_v3', stored);
       const cache = await loadCache();
       cache.set('new', '1-100-A-G');
       expect(cache.getVcf('new')).toBe('1-100-A-G');
@@ -30,7 +29,7 @@ describe('coordinate cache', () => {
 
   it('ignores persisted entries with invalid coordinates, assembly, key, or gene shape', async () => {
     localStorage.setItem(
-      'nc_scorer_coordinate_lru_cache_v2',
+      'nc_scorer_coordinate_lru_cache_v3',
       JSON.stringify({
         'GRCH38:null': null,
         'GRCH38:coordinate': { vcf: {}, assembly: 'GRCH38', gene: null },
@@ -114,6 +113,22 @@ describe('coordinate cache', () => {
     );
     const cache = await loadCache();
     expect(cache.getVcf('NM_004380.3:c.589G>T')).toBeNull();
+  });
+
+  it('drops entries persisted before gene prioritization was corrected', async () => {
+    localStorage.setItem(
+      'nc_scorer_coordinate_lru_cache_v2',
+      JSON.stringify({
+        'GRCH38:NM_001009944.3:c.11698G>A': {
+          vcf: '16-2138715-G-A',
+          gene: 'MIR6511B1',
+          assembly: 'GRCH38',
+        },
+      }),
+    );
+    const cache = await loadCache();
+    expect(cache.getGeneSymbol('NM_001009944.3:c.11698G>A')).toBeNull();
+    expect(cache.memoryCache.size).toBe(0);
   });
 
   it('keeps resolved coordinates isolated by assembly and persists them', async () => {

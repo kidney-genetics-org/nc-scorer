@@ -10,12 +10,12 @@ The `logService` (`src/services/logService.js`) provides centralized logging wit
 
 ### Log Levels
 
-| Level | Value | Use Case |
-|-------|-------|----------|
-| DEBUG | 0 | Detailed debugging |
-| INFO | 1 | General operations |
-| WARN | 2 | Potential issues |
-| ERROR | 3 | Critical failures |
+| Level | Value | Use Case           |
+| ----- | ----- | ------------------ |
+| DEBUG | 0     | Detailed debugging |
+| INFO  | 1     | General operations |
+| WARN  | 2     | Potential issues   |
+| ERROR | 3     | Critical failures  |
 
 ### API
 
@@ -30,13 +30,13 @@ logService.error('Failed to fetch', error);
 
 // Configuration
 logService.setLevel(LogLevel.INFO); // Minimum level
-logService.setConsoleEcho(true);    // Enable console output
+logService.setConsoleEcho(true); // Enable console output
 
 // Management
-logService.clear();                 // Clear all entries
+logService.clear(); // Clear all entries
 
 // Properties
-const logs = logService.entries.value;        // All log entries
+const logs = logService.entries.value; // All log entries
 const level = logService.currentLogLevel.value; // Current level
 ```
 
@@ -53,8 +53,9 @@ const level = logService.currentLogLevel.value; // Current level
 
 ### Features
 
-- **Maximum 50 entries** to prevent memory issues
-- **Level persistence** in localStorage
+- **Maximum 50 entries** to prevent memory issues (oldest entries are dropped)
+- **Level persistence**: the selected level is restored from the persisted
+  settings store on start-up
 - **Circular reference handling** for complex objects
 - **Console echo control** (disabled by default)
 
@@ -62,52 +63,72 @@ const level = logService.currentLogLevel.value; // Current level
 
 ### Overview
 
-The `exportUtils` module provides data export functionality for various formats.
-
-### Functions
-
-```javascript
-import { 
-  exportAsCSV,
-  exportAsJSON,
-  exportAsVCF,
-  downloadFile
-} from '@/utils/exportUtils';
-
-// Export data
-const csvContent = exportAsCSV(data, columns);
-const jsonContent = exportAsJSON(data);
-const vcfContent = exportAsVCF(variants);
-
-// Trigger download
-downloadFile(content, 'results.csv', 'text/csv');
-```
-
-## Validation Utils
-
-### Overview
-
-Input validation utilities for variant formats and data integrity.
+The `exportUtils` module (`src/utils/exportUtils.js`) builds delimited text and
+spreadsheet output and triggers the browser download.
 
 ### Functions
 
 ```javascript
 import {
-  isValidHGVS,
-  isValidGenomicPosition,
-  isValidRsID,
-  detectVariantFormat
+  generateCSV,
+  generateExcel,
+  downloadFile,
+  sanitizeFilename,
+} from '@/utils/exportUtils';
+
+// Build a delimited string. Pass '\t' as the delimiter for TSV.
+const csv = generateCSV(['Gene', 'Score'], [['PKD1', 8.2]]);
+const tsv = generateCSV(['Gene', 'Score'], [['PKD1', 8.2]], '\t');
+
+// Trigger a download of a string or a Blob.
+downloadFile(csv, `${sanitizeFilename('PKD1 results')}.csv`, 'text/csv');
+
+// Write an .xlsx file directly (write-excel-file is imported lazily).
+await generateExcel(['Gene', 'Score'], [['PKD1', 8.2]], 'results.xlsx');
+```
+
+`generateCSV` quotes cells containing the delimiter, quotes or newlines, writes
+`NA` for `null`/`undefined`, and prefixes formula-like cells with `'` so a
+spreadsheet treats them as text.
+
+There is no JSON or VCF export helper: JSON export is serialised at the call
+site, and VCF output is not implemented.
+
+## Validation Utils
+
+### Overview
+
+Form validation rules for variant input (`src/utils/validationUtils.js`). Each
+rule returns `true` or an error message, so it can be used directly as a
+Vuetify rule.
+
+### Functions
+
+```javascript
+import {
+  normalizeVariant,
+  validateVariant,
+  validateSegregation,
+  required,
 } from '@/utils/validationUtils';
 
-// Validate formats
-if (isValidHGVS('NM_001009944.3:c.11798G>A')) {
-  // Process HGVS variant
-}
+// Normalise VCF-style input to the hyphen-separated form and strip whitespace
+// from HGVS notation.
+normalizeVariant('chr1:55051215:G:GA'); // '1-55051215-G-GA'
 
-// Detect format
-const format = detectVariantFormat(variantString);
-// Returns: 'hgvs', 'genomic', 'rsid', or null
+// true, or a message explaining the accepted formats
+validateVariant('NM_001009944.3:c.11798G>A');
+
+// Segregation is a p-value: true, or a message when it is not a number in [0, 1]
+validateSegregation('0.01');
+
+required('');
 ```
+
+Accepted variant formats are VCF-style (`1-55051215-G-GA`,
+`chr1:55051215:G:GA`, `1 55051215 G GA`) and transcript HGVS
+(`NM_001009944.3:c.11798G>A`, `ENST00000262304.8:c.11798G>A`). **dbSNP rsIDs
+are rejected** by `validateVariant`.
 
 ## Retry Utils
 
@@ -120,57 +141,67 @@ Exponential backoff retry logic for API calls.
 ```javascript
 import { retryWithBackoff } from '@/utils/retry';
 
-// Basic usage
-const data = await retryWithBackoff(
-  async () => await fetch(url),
-  {
-    maxAttempts: 3,
-    initialDelay: 1000,
-    maxDelay: 10000,
-    backoffMultiplier: 2
-  }
-);
+// Basic usage. The backoff multiplier is fixed at 2.
+const data = await retryWithBackoff(async () => await fetch(url), {
+  maxRetries: 3, // default 4
+  initialDelay: 1000, // default 1000 ms
+  maxDelay: 10000, // default 16000 ms
+});
 
 // With callbacks
-const result = await retryWithBackoff(
-  fetchFunction,
-  {
-    onRetry: (error, attempt) => {
-      console.log(`Retry ${attempt}: ${error.message}`);
-    },
-    shouldRetry: (error) => {
-      return error.status !== 404; // Don't retry 404s
-    }
-  }
-);
+const result = await retryWithBackoff(fetchFunction, {
+  onRetry: (error, attempt) => {
+    console.log(`Retry ${attempt}: ${error.message}`);
+  },
+  onSuccess: (attempts) => {
+    console.log(`Succeeded after ${attempts} retries`);
+  },
+  shouldRetry: (error) => error.status !== 404, // Don't retry 404s
+});
 ```
+
+Options are `maxRetries`, `initialDelay`, `maxDelay`, `shouldRetry`,
+`errorConfig`, `onRetry`, `onSuccess` and `retryState`. There is no
+`maxAttempts` or `backoffMultiplier` option.
+
+By default, network errors and HTTP 429/500/501/502/503/504 are retried, and
+HTTP 400/401/403/404/405/422 are not.
 
 ## Scoring Utils
 
 ### Overview
 
-Utilities for calculating NC scores and formatting results.
+Utilities for calculating and validating NC scores.
 
 ### Functions
 
 ```javascript
 import {
   calculateNCS,
-  formatScore,
-  getScoreInterpretation
+  calculateInheritanceScore,
+  parseUnitScore,
+  safeParseScore,
+  validateScore,
 } from '@/utils/scoringUtils';
 
-// Calculate score
-const ncs = calculateNCS({
-  geneScore: 0.8,
-  variantScore: 0.9,
-  inheritanceScore: 0.7
-});
+// Calculate the score. The arguments are POSITIONAL, each in [0, 1]:
+// (geneScore, variantScore, inheritanceScore). Passing an object returns 0,
+// because a non-finite operand is rejected.
+const ncs = calculateNCS(0.8, 0.9, 0.7); // 0.8*4 + 0.9*4 + 0.7*2 = 8.2
 
-// Format for display
-const formatted = formatScore(ncs); // "8.2"
+// Inheritance score, including the 0.8 factor applied to this component alone
+// when segregation is expected but missing.
+const inheritance = calculateInheritanceScore('Autosomal dominant', null);
 
-// Get interpretation
-const interpretation = getScoreInterpretation(ncs);
-// Returns: { level: 'high', label: 'High Priority', color: 'red' }
+// Parse measured evidence: keeps a valid 0, returns null for missing/invalid.
+parseUnitScore('0'); // 0
+parseUnitScore(''); // null
+
+// Older helpers that clamp or default instead of reporting missing evidence.
+safeParseScore('abc', 0); // 0
+validateScore(1.4); // 0, with a console warning
 ```
+
+Formatting and tier labels are not exported from `scoringUtils`: the tier
+thresholds live in `src/config/scoreInterpretationConfig.js`, and display
+formatting is done in the views that render scores.

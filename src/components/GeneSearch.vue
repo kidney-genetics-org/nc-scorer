@@ -12,6 +12,7 @@
       :loading="isLoading"
       variant="outlined"
       @update:search="onTextInput"
+      @click:clear="onClear"
       id="gene-search-input"
       clearable
       item-title="title"
@@ -48,14 +49,52 @@
 </template>
 
 <script>
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, computed, inject } from 'vue';
 import { logService } from '@/services/logService';
 import { useRouter } from 'vue-router';
-import { fetchGeneSearchIndices } from '@/api/geneApi.js';
+import { fetchGeneSearchIndices, normalizeGeneSymbol } from '@/api/geneApi.js';
+import { API_CACHE_KEY } from '@/composables/useApiCache';
+
+// Match quality, best first. `auto-select-first` picks bucket 0, so an exact
+// symbol or identifier must always rank ahead of a partial match.
+const MATCH_RANKS = 7;
+const SUGGESTION_LIMIT = 10;
+
+/**
+ * Rank one autocomplete item against the query, or -1 when it does not match.
+ * The query is never tested against the identifier the other way round:
+ * `'COL4A5'.includes('5')` made A1BG (HGNC:5) match almost every query.
+ * @param {Object} item - Autocomplete item with symbol, hgncId and display.
+ * @param {string} query - Lower-cased search text.
+ * @param {string} hgncQuery - Search text with any `hgnc:` prefix removed.
+ * @returns {number} Match rank, lower is better, or -1 for no match.
+ */
+function rankItem(item, query, hgncQuery) {
+  const symbol = item.symbol ? item.symbol.toLowerCase() : '';
+  const hgncId =
+    item.hgncId === null || item.hgncId === undefined
+      ? ''
+      : String(item.hgncId);
+  const display = item.display ? item.display.toLowerCase() : '';
+
+  if (symbol && symbol === query) return 0;
+  if (hgncId && hgncId === hgncQuery) return 1;
+  if (symbol && symbol.startsWith(query)) return 2;
+  if (hgncId && hgncId.startsWith(hgncQuery)) return 3;
+  if (symbol && symbol.includes(query)) return 4;
+  if (hgncId && hgncId.includes(hgncQuery)) return 5;
+  if (display && display.includes(query)) return 6;
+  return -1;
+}
 
 export default {
   name: 'GeneSearch',
   setup() {
+    // The gene index is derived from the multi-megabyte gene summary, so
+    // without the shared cache every visit to this tab downloads it again.
+    // Injected rather than created: a second cache instance would overwrite
+    // what the first persisted. Null outside the provider, as before.
+    const apiCache = inject(API_CACHE_KEY, null);
     const searchQuery = ref('');
     const router = useRouter();
     const autocompleteItems = ref([]);
@@ -65,44 +104,51 @@ export default {
 
     // Store the current filter text for manual filtering
     const filterText = ref('');
+    // VAutocomplete emits an empty search string on blur, which would discard
+    // text the user typed but never selected from the list. Keep the last
+    // non-empty value so "Look up gene" still has something to submit.
+    const submittableText = ref('');
 
     // Handle manual text input for filtering
     const onTextInput = (text) => {
-      filterText.value = text;
+      const typed = text ?? '';
+      filterText.value = typed;
+      if (typed) submittableText.value = typed;
+    };
+
+    // Clearing the field must also discard the retained text
+    const onClear = () => {
+      filterText.value = '';
+      submittableText.value = '';
     };
 
     // Filtered items based on current search query - limited to 10 suggestions
     const filteredItems = computed(() => {
-      if (!filterText.value) return [];
+      const query = (filterText.value || '').trim().toLowerCase();
+      if (!query) return [];
 
-      const query = filterText.value.toLowerCase();
-      return autocompleteItems.value
-        .filter((item) => {
-          // Match against symbol
-          if (item.symbol && item.symbol.toLowerCase().includes(query))
-            return true;
+      // Accept both 'HGNC:9008' and '9008' when matching identifiers
+      const hgncQuery = query.startsWith('hgnc:')
+        ? query.slice(5).trim()
+        : query;
 
-          // Match against HGNC ID
-          if (item.hgncId) {
-            const hgncIdStr = String(item.hgncId);
-            if (query.includes(hgncIdStr)) return true;
-            if (hgncIdStr.includes(query)) return true;
-          }
+      // Bucket by match quality instead of sorting ~19k matches per keystroke
+      const buckets = Array.from({ length: MATCH_RANKS }, () => []);
+      for (const item of autocompleteItems.value) {
+        const rank = rankItem(item, query, hgncQuery);
+        if (rank >= 0 && buckets[rank].length < SUGGESTION_LIMIT) {
+          buckets[rank].push(item);
+        }
+      }
 
-          // Match against display string
-          if (item.display && item.display.toLowerCase().includes(query))
-            return true;
-
-          return false;
-        })
-        .slice(0, 10); // Limited to 10 suggestions for better UX
+      return buckets.flat().slice(0, SUGGESTION_LIMIT);
     });
 
     // Load both symbol and HGNC indices
     const loadIndices = async () => {
       isLoading.value = true;
       try {
-        const result = await fetchGeneSearchIndices();
+        const result = await fetchGeneSearchIndices({ apiCache });
 
         hgncToSymbolMap.value = result.hgncToSymbolMap || {};
 
@@ -116,7 +162,7 @@ export default {
         }));
 
         logService.info(
-          `Loaded ${result.symbolsIndex.length} gene symbols and ${result.hgncIndex.length} HGNC IDs for search`,
+          `Loaded ${result.combinedItems.length} genes for search`,
         );
       } catch (err) {
         logService.error('Error loading gene search indices:', err);
@@ -145,12 +191,14 @@ export default {
       // Check if it's a display format like "PKD1 (HGNC:9008)"
       const displayMatch = query.match(/^([A-Za-z0-9]+)\s+\(HGNC:[0-9]+\)$/);
       if (displayMatch) {
-        return displayMatch[1]; // Return the symbol part
+        // Return the symbol part in the case the published files use
+        return normalizeGeneSymbol(displayMatch[1]);
       }
 
       // Check if it's an HGNC ID with prefix
       if (query.startsWith('HGNC:')) {
         const hgncId = query.substring(5);
+        // Mapped symbols already carry the canonical case from the index
         return hgncToSymbolMap.value[hgncId] || query;
       }
 
@@ -159,13 +207,13 @@ export default {
         return hgncToSymbolMap.value[query] || query;
       }
 
-      // Otherwise, use as-is (likely a gene symbol)
-      return query;
+      // Otherwise treat it as a gene symbol in the published, case-sensitive case
+      return normalizeGeneSymbol(query);
     };
 
     // Perform search
     const search = () => {
-      const input = searchQuery.value || filterText.value;
+      const input = searchQuery.value || submittableText.value;
       if (!input) return;
 
       try {
@@ -191,6 +239,7 @@ export default {
       isLoading,
       error,
       onTextInput,
+      onClear,
     };
   },
 };

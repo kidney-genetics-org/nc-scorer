@@ -4,6 +4,7 @@ import { retryWithBackoff } from '@/utils/retry.js';
 import { useNotifications } from '@/composables/useNotifications';
 import { coordinateCache } from '@/services/coordinateCache.js';
 import { fetchGeneDetails } from '@/api/geneApi.js';
+import { getPrioritizedGeneSymbol } from '@/utils/geneSymbolUtils.js';
 import {
   normalizeAssembly,
   UNSUPPORTED_ASSEMBLY_MESSAGE,
@@ -65,8 +66,8 @@ export async function queryVariant(variantInput, options = {}) {
       'variantApi: Running outside component context, notifications disabled',
       error.message,
     );
-    notifyRetry = (text, attempt, errorMsg) =>
-      console.debug(`Retry ${attempt} for ${text}: ${errorMsg}`);
+    notifyRetry = (text, attempt, errorMsg, limit) =>
+      console.debug(`Retry ${attempt}/${limit} for ${text}: ${errorMsg}`);
     notifySuccess = (message) => console.debug(`Success: ${message}`);
   }
 
@@ -174,12 +175,23 @@ export async function queryVariant(variantInput, options = {}) {
     formulaConfig,
   );
 
+  // variant-linker retries each HTTP call internally (5 attempts by default).
+  // Nesting that inside retryWithBackoff multiplied a terminal failure into 20
+  // requests over ~67s, so the engine performs a single attempt and this
+  // module owns the one retry budget the user is told about.
   const combinedRequestOptions = {
+    maxRetries: 0,
     ...options.requestOptions,
     baseUrl,
     assembly,
     ...(signal ? { signal } : {}),
   };
+
+  // Keep the limit in one place so the retry notification stays truthful.
+  // Three attempts: Ensembl returning 503 twice in a row under load is
+  // ordinary, and one retry turned that into a user-visible failure. Worst
+  // case is ~1.5 s of backoff, against 67.6 s for the old nested layers.
+  const maxRetries = options.maxRetries ?? 2;
 
   return retryWithBackoff(
     async () => {
@@ -233,13 +245,19 @@ export async function queryVariant(variantInput, options = {}) {
           topItem?.variantKey ||
           anno?.variantKey ||
           (isAccelerated ? queryInput : null);
-        let rawGene =
-          anno?.gene_symbol ||
-          topItem?.geneSymbol ||
-          topItem?.gene_symbol ||
-          null;
-        if (Array.isArray(rawGene)) {
-          rawGene = rawGene[0];
+        // VEP reports every overlapping gene; persist the same symbol the UI
+        // shows (MANE Select, then impact severity) instead of the first entry
+        // of an alphabetically sorted list.
+        let rawGene = getPrioritizedGeneSymbol(anno) || null;
+        if (!rawGene) {
+          rawGene =
+            anno?.gene_symbol ||
+            topItem?.geneSymbol ||
+            topItem?.gene_symbol ||
+            null;
+          if (Array.isArray(rawGene)) {
+            rawGene = rawGene[0];
+          }
         }
         const geneSymbol = typeof rawGene === 'string' ? rawGene.trim() : null;
 
@@ -283,9 +301,10 @@ export async function queryVariant(variantInput, options = {}) {
     },
     {
       retryState,
-      maxRetries: options.maxRetries ?? 3,
+      maxRetries,
       initialDelay: 500,
       maxDelay: 5000,
+      ...(signal ? { signal } : {}),
       // Custom error configuration for variant-specific behavior
       errorConfig: {
         // Define non-retryable 4xx status codes specifically for variant API
@@ -298,7 +317,7 @@ export async function queryVariant(variantInput, options = {}) {
         const notificationText = isBatchRequest
           ? 'batch variant request'
           : normalizedInput;
-        notifyRetry(notificationText, attempt, error.message);
+        notifyRetry(notificationText, attempt, error.message, maxRetries);
 
         // Call the user-provided onRetry callback if supplied
         if (onRetry) onRetry(error, attempt);

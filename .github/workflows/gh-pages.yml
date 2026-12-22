@@ -4,7 +4,10 @@
 name: Deploy to GitHub Pages
 
 on:
-  # Trigger deployment when the "Semantic Release" workflow completes successfully on main
+  # Trigger deployment when the "Semantic Release" workflow completes
+  # successfully on main. That workflow now gates its release job on a verify
+  # job (lint, typecheck, test, build), so the deploy chain is
+  # verify -> release -> deploy and an unverified commit cannot reach Pages.
   workflow_run:
     workflows: ['Semantic Release']
     types:
@@ -53,8 +56,16 @@ jobs:
       - name: Build Project
         run: npm run build
 
-      - name: Prepare 404 page for SPA routing
-        run: cp dist/index.html dist/404.html
+      # vite.config.js (`spa-route-entries`) emits 404.html and one HTML entry
+      # point per static route, so deep links answer HTTP 200 instead of 404.
+      - name: Verify SPA entry points were built
+        run: |
+          for page in index 404 genes batch about methodology; do
+            test -s "dist/$page.html" || { echo "missing dist/$page.html"; exit 1; }
+          done
+          test -s dist/robots.txt
+          test -s dist/sitemap.xml
+          test ! -e dist/stats.html || { echo "bundle report leaked into dist"; exit 1; }
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v6
@@ -63,6 +74,9 @@ jobs:
         uses: actions/upload-pages-artifact@v5
         with:
           path: ./dist
+          # Without this the artifact drops dotfiles and /.well-known/security.txt
+          # 404s on the live site.
+          include-hidden-files: true
 
   # Deploy job: Deploy the uploaded artifact to GitHub Pages
   deploy:

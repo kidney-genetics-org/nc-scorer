@@ -14,6 +14,6 @@ export function useNotifications() {
     notifyWarning: uiStore.notifyWarning,
     notifySuccess: uiStore.notifySuccess,
     notifyRetry: uiStore.notifyRetry,
-    closeNotification: uiStore.closeNotification
+    closeNotification: uiStore.closeNotification,
   };
 }

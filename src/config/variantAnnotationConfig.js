@@ -9,7 +9,7 @@ export const externalDbUrls = {
   ensemblVariant: 'https://ensembl.org/Homo_sapiens/Location/View?r=%s', // Expects format: chr:start-end
   hgnc: 'https://www.genenames.org/data/gene-symbol-report/#!/hgnc_id/%s',
   gnomad: 'https://gnomad.broadinstitute.org/variant/%s', // Expects format: chr-pos-ref-alt
-  ucscGenome: 'https://genome.ucsc.edu/cgi-bin/hgTracks?db=hg38&position=%s' // Expects format: chr:start-end
+  ucscGenome: 'https://genome.ucsc.edu/cgi-bin/hgTracks?db=hg38&position=%s', // Expects format: chr:start-end
 };
 
 export const variantAnnotationConfig = {

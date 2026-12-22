@@ -23,7 +23,7 @@
           variant="tonal"
           class="mb-3"
         >
-          Segregation probability must be a number between 0 and 1.
+          Segregation p-value must be a number between 0 and 1.
         </v-alert>
         <section aria-label="Inheritance evidence">
           <v-table class="summary-table">
@@ -33,7 +33,7 @@
                 :config="{
                   label: 'Inheritance Score',
                   description:
-                    'Combined score based on the inheritance pattern and segregation probability.',
+                    'Combined score based on the inheritance pattern and segregation p-value.',
                   style: 'chip',
                   font: 'bold',
                   defaultColor: 'primary',
@@ -52,16 +52,16 @@
                 }"
                 :value="inheritance"
               />
-              <!-- Segregation Probability Row -->
+              <!-- Segregation p-value Row -->
               <DataDisplayRow
                 :config="{
-                  label: 'Segregation Probability',
+                  label: 'Segregation p-value',
                   description:
-                    'The probability of segregation (value between 0 and 1).',
+                    'Chance that the observed co-segregation in the family is coincidental (0 to 1). Lower values indicate stronger segregation evidence.',
                   format: 'number',
                   round: 3,
                 }"
-                :value="segregationProb ?? 'Not provided'"
+                :value="segregationDisplay"
               />
             </tbody>
           </v-table>
@@ -77,6 +77,18 @@
         >
           Score penalized due to missing segregation data for this inheritance
           pattern.
+        </v-alert>
+
+        <!-- Ignored Segregation Alert -->
+        <v-alert
+          v-if="segregationIgnored"
+          density="compact"
+          type="info"
+          variant="tonal"
+          class="mt-3 font-weight-medium"
+        >
+          Segregation evidence is not available for this inheritance pattern.
+          The supplied value was ignored, and no missing-data penalty applies.
         </v-alert>
       </div>
     </v-card-text>
@@ -130,12 +142,30 @@ export default {
         ? Number(segregationValue.value)
         : null;
     });
+    // Segregation analysis is not available for de novo, unknown and unphased
+    // compound heterozygous cases, so the field is not read at all for them.
+    const segregationApplies = computed(
+      () => !noSegregationPatterns.includes(props.inheritance),
+    );
+
     const invalidSegregation = computed(
       () =>
+        segregationApplies.value &&
         segregationProb.value !== null &&
         (!Number.isFinite(segregationProb.value) ||
           segregationProb.value < 0 ||
           segregationProb.value > 1),
+    );
+
+    // A value supplied for an exempt pattern plays no part in the score.
+    const segregationIgnored = computed(
+      () => !segregationApplies.value && segregationValue.value !== null,
+    );
+
+    const segregationDisplay = computed(() =>
+      segregationApplies.value
+        ? (segregationProb.value ?? 'Not provided')
+        : 'Not applicable',
     );
 
     // Determine the base score for the current inheritance pattern (for emit compatibility)
@@ -158,10 +188,7 @@ export default {
     const wasPenalized = computed(() => {
       const isSegregationMissing =
         segregationValue.value === null || segregationValue.value === '';
-      return (
-        !noSegregationPatterns.includes(props.inheritance) &&
-        isSegregationMissing
-      );
+      return segregationApplies.value && isSegregationMissing;
     });
 
     // Format the final score to two decimal places for consistency.
@@ -191,7 +218,9 @@ export default {
       invalidSegregation,
       finalScore,
       finalScoreFormatted,
-      segregationProb, // Make computed prob available for template
+      segregationProb, // Make computed p-value available for template
+      segregationDisplay, // Pattern-aware value shown in the summary table
+      segregationIgnored, // True when a supplied value plays no part in scoring
       wasPenalized, // Make penalty detection available for template
       scoreInterpretationConfig, // Expose config for skeleton loader
     };
