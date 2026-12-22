@@ -727,6 +727,7 @@ async function processVariants() {
           if (!geneResult) {
             geneResult = await fetchGeneDetails(row.geneSymbol, {
               skipCache: true,
+              signal,
             });
             geneResults.set(row.geneSymbol, geneResult);
           }
@@ -937,9 +938,15 @@ async function processVariants() {
         if (signal.aborted || run !== activeRun) return;
         if (geneResults.has(sym)) return;
         try {
-          const res = await fetchGeneDetails(sym, { skipCache: true });
+          const res = await fetchGeneDetails(sym, {
+            skipCache: true,
+            signal,
+          });
           geneResults.set(sym, res);
         } catch (err) {
+          // A cancelled request is not a gene failure: recording it would show
+          // the cancellation as this gene's error if the run were still live.
+          if (signal.aborted || run !== activeRun) return;
           geneResults.set(sym, {
             error: err.message || 'Failed to fetch gene details',
           });
