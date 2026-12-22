@@ -648,4 +648,19 @@ describe('batch inheritance label handling', () => {
     expect(firstRow).toContain('Denovo');
     wrapper.unmount();
   });
+  it('rejects compound heterozygous patterns that batch scoring cannot assess', async () => {
+    const wrapper = mountBatch();
+    wrapper.vm.variantsInput =
+      '16-2090952-G-A\tCompound heterozygous (confirmed)\n16-2090952-G-A\tCompound heterozygous (suspected)';
+    await wrapper.vm.processVariants();
+    await wrapper.vm.$nextTick();
+    for (const row of wrapper.vm.batchResults) {
+      expect(row.status).toBe('failed');
+      expect(row.ncs).toBe('N/A');
+      expect(row.error).toMatch(/compound heterozygous/i);
+      expect(row.error).toMatch(/single-variant assessment/i);
+    }
+    expect(queryVariant).not.toHaveBeenCalled();
+    wrapper.unmount();
+  });
 });

@@ -29,7 +29,9 @@
           <br />
           Inheritance accepts {{ inheritanceLabelList }} (case-insensitive; "de
           novo" is accepted for Denovo). An unrecognised label fails the row.
-          Omitted inheritance defaults to 'Unknown'.
+          Omitted inheritance defaults to 'Unknown'. Compound heterozygous
+          patterns need two variants, so use the single-variant assessment for
+          those cases.
           <br />
           The third column is a segregation p-value between 0 and 1, where
           <strong>lower means stronger evidence</strong> (p ≤ 0.001 earns the
@@ -359,6 +361,7 @@ import { normalizeVariant, validateVariant } from '@/utils/validationUtils.js';
 import {
   baseScores,
   noSegregationPatterns,
+  requiresSecondVariant,
 } from '@/config/inheritanceConfig.js';
 
 const hasTranscriptVersion = (variant) => /^[A-Z]{2}_\d+\.\d+:/i.test(variant);
@@ -597,6 +600,11 @@ async function processVariants() {
     }
     if (row.inheritanceError) {
       row.error = row.inheritanceError;
+      row.status = 'failed';
+      continue;
+    }
+    if (requiresSecondVariant.includes(row.inheritance)) {
+      row.error = `Batch scoring assesses one variant per row, so "${row.inheritance}" cannot be scored here. Use the single-variant assessment for compound heterozygous cases.`;
       row.status = 'failed';
       continue;
     }
