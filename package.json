@@ -14,6 +14,7 @@
     "build:app": "vite build",
     "build:docs": "vitepress build docs && npm run move:docs",
     "move:docs": "shx mkdir -p dist/docs && shx cp -r docs/.vitepress/dist/* dist/docs/",
+    "update:gene-symbols": "node scripts/update-gene-symbols.js",
     "preview": "vite preview",
     "preview:docs": "vitepress preview docs",
     "lint": "eslint .",
