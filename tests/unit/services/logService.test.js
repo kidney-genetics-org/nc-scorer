@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, nextTick } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { logService, LogLevel } from '@/services/logService';
+import { useSettingsStore } from '@/stores/settingsStore';
 
 const messages = () =>
   logService.entries.value.map((entry) => entry.displayMessage);
@@ -61,6 +62,42 @@ describe('logging from a computed property', () => {
     logService.info('New entry');
     await nextTick();
     expect(logService.version.value).toBeGreaterThan(before);
+  });
+});
+
+describe('log level persistence', () => {
+  it('applies the saved level on first use, after Pinia is installed', () => {
+    // Boot order: the store is restored before the log service first runs.
+    setActivePinia(createPinia());
+    useSettingsStore().setLogLevel('ERROR');
+    logService.clear();
+    logService.debug('Full annotation payload', { patient: 'variant' });
+    logService.info('Routine progress');
+    logService.error('Report this');
+    expect(logService.currentLogLevel.value).toBe(LogLevel.ERROR);
+    expect(messages()).toEqual(['Report this']);
+  });
+
+  it('reports a restored level through the viewer binding', () => {
+    setActivePinia(createPinia());
+    useSettingsStore().setLogLevel('ERROR');
+    expect(logService.currentLogLevel.value).toBe(LogLevel.ERROR);
+  });
+
+  it('keeps the level in sync when it changes after the first read', () => {
+    setActivePinia(createPinia());
+    useSettingsStore().setLogLevel('WARN');
+    logService.warn('Visible');
+    expect(logService.currentLogLevel.value).toBe(LogLevel.WARN);
+    logService.setLevel(LogLevel.ERROR);
+    expect(useSettingsStore().logLevel).toBe('ERROR');
+    expect(logService.currentLogLevel.value).toBe(LogLevel.ERROR);
+  });
+
+  it('keeps logging when no store is available', () => {
+    setActivePinia(undefined);
+    expect(() => logService.error('No store installed')).not.toThrow();
+    expect(messages()).toContain('No store installed');
   });
 });
 

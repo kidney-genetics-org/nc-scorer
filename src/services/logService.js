@@ -1,5 +1,6 @@
 // src/services/logService.js
-import { computed, markRaw, ref } from 'vue';
+import { computed, markRaw, ref, watchEffect } from 'vue';
+import { getActivePinia } from 'pinia';
 import { useSettingsStore } from '@/stores/settingsStore';
 
 // Define log levels as an enum-like object with names for display and serialization
@@ -20,22 +21,10 @@ let CONSOLE_ECHO_ENABLED = false;
 // Flag to prevent recursive logging
 let isLogging = false;
 
-/**
- * Get the initial log level from settings store or default to DEBUG
- * @returns {number} The log level value from LogLevel enum
- */
-function getInitialLogLevel() {
-  try {
-    const settingsStore = useSettingsStore();
-    if (settingsStore.logLevel && LogLevel.names.includes(settingsStore.logLevel)) {
-      return LogLevel[settingsStore.logLevel];
-    }
-  } catch {
-    // If store is not available (during initialization), fall back to default
-    console.debug('Settings store not available during log service initialization, using default level');
-  }
-  return LogLevel.DEBUG; // Default to DEBUG level to show all messages
-}
+// Full annotation payloads are logged at DEBUG. Until the user opts in through
+// the log viewer, a production session keeps them out of memory and out of any
+// downloaded log file.
+const DEFAULT_LOG_LEVEL = import.meta.env?.PROD ? LogLevel.INFO : LogLevel.DEBUG;
 
 // Log state is deliberately NOT reactive. `logService.debug()` is called from
 // inside computed properties, and a reactive read or write there would make
@@ -43,7 +32,7 @@ function getInitialLogLevel() {
 // would re-run the caller and re-log its payload.
 const state = {
   logEntries: [],
-  currentLogLevel: getInitialLogLevel()
+  currentLogLevel: DEFAULT_LOG_LEVEL
 };
 
 // Explicit change counter for the log viewer, which cannot observe the plain
@@ -54,6 +43,36 @@ const version = ref(0);
 
 function bumpVersion() {
   version.value = ++versionCounter;
+}
+
+// The active Pinia instance whose saved log level has already been applied.
+let boundPinia = null;
+
+/**
+ * Read the persisted log level once per application.
+ *
+ * Pinia is installed in main.js, after this module is first imported, so the
+ * saved level can only be resolved on first use. The store read runs inside a
+ * short-lived effect so that logging from a computed property never subscribes
+ * that computed to the settings store.
+ */
+function syncLogLevelFromSettings() {
+  const pinia = getActivePinia();
+  if (!pinia || pinia === boundPinia) return;
+  boundPinia = pinia;
+  const stop = watchEffect(() => {
+    try {
+      const saved = useSettingsStore().logLevel;
+      if (LogLevel.names.includes(saved) && LogLevel[saved] !== state.currentLogLevel) {
+        state.currentLogLevel = LogLevel[saved];
+        // The viewer caches the level against the version counter.
+        bumpVersion();
+      }
+    } catch (error) {
+      console.debug('Settings store unavailable for log level:', error.message);
+    }
+  });
+  stop();
 }
 
 /**
@@ -67,6 +86,8 @@ function addLogEntry(level, ...args) {
   isLogging = true;
   
   try {
+    syncLogLevelFromSettings();
+
     // Only log if level is >= currentLogLevel
     if (level < state.currentLogLevel) {
       isLogging = false;
@@ -147,6 +168,9 @@ function addLogEntry(level, ...args) {
  */
 function setLevel(level) {
   if (level >= LogLevel.DEBUG && level <= LogLevel.ERROR) {
+    // An explicit choice wins over the persisted value for the rest of the
+    // session, so bind first and then overwrite.
+    syncLogLevelFromSettings();
     state.currentLogLevel = level;
     bumpVersion();
     try {
@@ -282,6 +306,7 @@ export const logService = {
   }),
   currentLogLevel: computed(() => {
     version.value;
+    syncLogLevelFromSettings();
     return state.currentLogLevel;
   }),
   consoleEcho: computed(() => {
