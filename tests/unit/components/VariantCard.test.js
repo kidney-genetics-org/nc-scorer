@@ -539,4 +539,71 @@ describe('VariantCard Component (VariantCard.vue)', () => {
     ).toBe(false);
     wrapper.unmount();
   });
+
+  describe('transcript selection menu', () => {
+    const openTranscriptMenu = async (wrapper) => {
+      const select = wrapper.findComponent({ name: 'VSelect' });
+      select.vm.menu = true;
+      await flushPromises();
+      return document.body;
+    };
+
+    const mountWithTranscripts = async () => {
+      const data = createMockVariantResult('16-2138714-C-T');
+      data.annotationData[0].transcript_consequences = [
+        {
+          transcript_id: 'ENST00000262304',
+          gene_symbol: 'PKD1',
+          impact: 'HIGH',
+          mane: 'MANE_Select',
+          cadd_phred: 35,
+        },
+        {
+          transcript_id: 'ENST00000423118',
+          gene_symbol: 'PKD1',
+          impact: 'MODIFIER',
+          cadd_phred: 1.2,
+        },
+      ];
+      queryVariant.mockResolvedValueOnce({ data });
+      const wrapper = mountWithPlugins(VariantCard, {
+        props: { variantInput: '16-2138714-C-T' },
+        global: { provide: { retryState: createMockRetryState() } },
+      });
+      await flushPromises();
+      return wrapper;
+    };
+
+    it('renders the MANE icon and impact chips in the transcript menu', async () => {
+      const wrapper = await mountWithTranscripts();
+      const body = await openTranscriptMenu(wrapper);
+      expect(body.querySelectorAll('.mdi-check-decagram').length).toBe(1);
+      const chips = [...body.querySelectorAll('.v-chip')].map((chip) =>
+        chip.textContent.trim(),
+      );
+      expect(chips).toContain('HIGH');
+      expect(chips).toContain('MODIFIER');
+      wrapper.unmount();
+      document.body.innerHTML = '';
+    });
+
+    it('keeps the transcript name selectable and the Ensembl link separate', async () => {
+      const wrapper = await mountWithTranscripts();
+      const body = await openTranscriptMenu(wrapper);
+      const items = [...body.querySelectorAll('.v-list-item')];
+      expect(items.length).toBeGreaterThan(0);
+      for (const item of items) {
+        const title = item.querySelector('.v-list-item-title');
+        expect(title.querySelector('a')).toBeNull();
+      }
+      const links = [...body.querySelectorAll('a')].map((link) =>
+        link.getAttribute('href'),
+      );
+      expect(links.some((href) => href?.includes('Transcript/Summary'))).toBe(
+        true,
+      );
+      wrapper.unmount();
+      document.body.innerHTML = '';
+    });
+  });
 });

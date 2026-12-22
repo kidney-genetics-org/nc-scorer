@@ -391,17 +391,16 @@
             hide-details
             class="mb-3"
           >
-            <!-- Corrected v-slot:item -->
             <template v-slot:item="{ item, props }">
               <v-list-item
                 v-bind="props"
                 :title="item.title"
-                :class="{ 'font-weight-bold': item.mane }"
+                :class="{ 'font-weight-bold': item.raw.mane }"
               >
                 <!-- Add visual indicator for MANE Select transcripts -->
                 <template v-slot:prepend>
                   <v-icon
-                    v-if="item.mane"
+                    v-if="item.raw.mane"
                     color="primary"
                     size="small"
                     class="mr-2"
@@ -415,40 +414,34 @@
                   <!-- Placeholder for alignment -->
                 </template>
 
-                <!-- Add external link to the title -->
-                <template v-slot:title>
-                  <div class="d-flex align-center">
-                    <a
-                      :href="
-                        generateExternalLink(
-                          item.value,
-                          externalDbUrls.ensemblTranscript,
-                        )
-                      "
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="external-link"
-                      @click.stop
-                    >
-                      {{ item.title }}
-                      <v-icon size="x-small" class="ml-1"
-                        >mdi-open-in-new</v-icon
-                      >
-                    </a>
-                  </div>
-                </template>
-
-                <!-- Add impact badges -->
+                <!-- Impact badge and an Ensembl link that does not select -->
                 <template v-slot:append>
                   <v-chip
-                    v-if="item.impact"
+                    v-if="item.raw.impact"
                     size="small"
-                    :color="getImpactColor(item.impact)"
+                    :color="getImpactColor(item.raw.impact)"
                     class="ml-2"
                     density="compact"
                   >
-                    {{ item.impact }}
+                    {{ item.raw.impact }}
                   </v-chip>
+                  <v-btn
+                    :href="
+                      generateExternalLink(
+                        item.value,
+                        externalDbUrls.ensemblTranscript,
+                      )
+                    "
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    icon="mdi-open-in-new"
+                    variant="text"
+                    size="small"
+                    class="ml-2"
+                    :title="`View ${item.title} in Ensembl`"
+                    :aria-label="`View ${item.title} in Ensembl`"
+                    @click.stop
+                  ></v-btn>
                 </template>
               </v-list-item>
             </template>
