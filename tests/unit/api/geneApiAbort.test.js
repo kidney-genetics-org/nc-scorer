@@ -183,6 +183,24 @@ describe('gene detail request cancellation', () => {
     expect(axios.get).toHaveBeenCalledTimes(1);
   });
 
+  it('still reports a real transport failure to a waiter holding a signal', async () => {
+    const notFound = Object.assign(
+      new Error('Request failed with status 404'),
+      {
+        response: { status: 404 },
+      },
+    );
+    axios.get.mockRejectedValue(notFound);
+    const controller = new AbortController();
+
+    const outcome = await outcomeWithin(
+      fetchGeneDetails('MISSING1', { signal: controller.signal }),
+    );
+    expect(outcome.state).toBe('rejected');
+    expect(outcome.error).toBe(notFound);
+    expect(controller.signal.aborted).toBe(false);
+  });
+
   it('leaves requests without a signal exactly as they were', async () => {
     axios.get.mockResolvedValue({ data: { symbol: 'PKD1' } });
     await fetchGeneDetails('PLAIN1');
