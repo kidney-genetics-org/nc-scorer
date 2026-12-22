@@ -1,4 +1,3 @@
-/* global console */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import axios from 'axios';

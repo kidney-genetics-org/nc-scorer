@@ -16,7 +16,10 @@ const INDEXABLE_ROUTES = [
   { path: '/methodology', name: 'MethodologyPage' },
   { path: '/symbols/PKD1', name: 'GeneView' },
   { path: '/variant/1-55051215-G-GA', name: 'VariantView' },
-  { path: '/scoring/1-55051215-G-GA/Autosomal%20dominant', name: 'ScoringView' },
+  {
+    path: '/scoring/1-55051215-G-GA/Autosomal%20dominant',
+    name: 'ScoringView',
+  },
 ];
 
 function metaFor(path) {

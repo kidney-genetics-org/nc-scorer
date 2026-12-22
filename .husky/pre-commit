@@ -1,4 +1,7 @@
+# Lint the JavaScript and Vue files that are about to be committed.
+# Keep this fast: the full suite runs in CI and in `npm run validate`.
+staged=$(git diff --cached --name-only --diff-filter=ACMR -- '*.js' '*.cjs' '*.vue')
+[ -z "$staged" ] && exit 0
 
-
-# Skip tests for now
-# Add linting or other checks here if needed
+# shellcheck disable=SC2086
+npx --no -- eslint $staged

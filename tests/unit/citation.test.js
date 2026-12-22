@@ -36,7 +36,10 @@ describe('Release version drift', () => {
     'names only the current release tag in %s',
     (relativePath) => {
       // citation.md said v3.7.0 and faq.md said v3.5.4 against package.json 3.7.2.
-      const contents = fs.readFileSync(path.join(rootDir, relativePath), 'utf8');
+      const contents = fs.readFileSync(
+        path.join(rootDir, relativePath),
+        'utf8',
+      );
       expect(releaseTags(contents)).toEqual([expectedTag]);
     },
   );
@@ -62,7 +65,8 @@ describe('Release version drift', () => {
       fs.readFileSync(releaseConfigPath, 'utf8'),
     );
     const gitPlugin = releaseConfig.plugins.find(
-      (plugin) => Array.isArray(plugin) && plugin[0] === '@semantic-release/git',
+      (plugin) =>
+        Array.isArray(plugin) && plugin[0] === '@semantic-release/git',
     );
     expect(gitPlugin?.[1]?.assets).toContain('package-lock.json');
     expect(gitPlugin?.[1]?.assets).toContain('CITATION.cff');
@@ -111,7 +115,9 @@ describe('Citation & Research Best Practices Metadata', () => {
       const rank = parsed.authors.find((a) => a['family-names'] === 'Rank');
       expect(rank?.orcid).toContain('0000-0002-5984-4836');
 
-      const halbritter = parsed.authors.find((a) => a['family-names'] === 'Halbritter');
+      const halbritter = parsed.authors.find(
+        (a) => a['family-names'] === 'Halbritter',
+      );
       expect(halbritter?.orcid).toContain('0000-0002-1377-9880');
     });
 
@@ -158,7 +164,8 @@ describe('Citation & Research Best Practices Metadata', () => {
       const data = JSON.parse(fs.readFileSync(zenodoPath, 'utf8'));
       expect(Array.isArray(data.related_identifiers)).toBe(true);
       const preprintRel = data.related_identifiers.find(
-        (r) => r.identifier.includes(PREPRINT_DOI) && r.relation === 'isDescribedBy'
+        (r) =>
+          r.identifier.includes(PREPRINT_DOI) && r.relation === 'isDescribedBy',
       );
       expect(preprintRel).toBeDefined();
     });
@@ -182,7 +189,9 @@ describe('Citation & Research Best Practices Metadata', () => {
     it('docs/faq.md references the preprint and software citation without placeholders or 404s', () => {
       const faq = fs.readFileSync(faqPath, 'utf8');
       expect(faq).toContain(PREPRINT_DOI);
-      expect(faq).not.toContain('Citation details to be added after publication');
+      expect(faq).not.toContain(
+        'Citation details to be added after publication',
+      );
       expect(faq).not.toContain('zenodo.org/badge/latestdoi');
       expect(faq).toContain('guide/citation');
     });

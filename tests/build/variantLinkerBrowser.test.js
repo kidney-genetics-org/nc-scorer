@@ -144,9 +144,8 @@ describe('variant-linker browser adapter', () => {
 
   it('guards fs.promises in filesystem helpers to eliminate browser warnings', () => {
     const pedFilename = require.resolve('variant-linker/src/pedReader.js');
-    const featureFilename = require.resolve(
-      'variant-linker/src/featureParser.js',
-    );
+    const featureFilename =
+      require.resolve('variant-linker/src/featureParser.js');
     const plugin = variantLinkerBrowserPlugin();
 
     for (const file of [pedFilename, featureFilename]) {

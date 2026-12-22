@@ -4,13 +4,22 @@ import { createRouter, createWebHistory } from 'vue-router';
 // Performance-optimized lazy loading with named chunks for better caching
 // This pattern helps Vite correctly bundle and cache route components
 
-const SearchPage = () => import(/* webpackChunkName: "search" */ '@/views/SearchPage.vue');
-const GeneView = () => import(/* webpackChunkName: "gene" */ '@/views/GeneView.vue');
-const PageNotFound = () => import(/* webpackChunkName: "404" */ '@/views/PageNotFound.vue');
-const VariantView = () => import(/* webpackChunkName: "variant" */ '@/views/VariantView.vue');
-const ScoringView = () => import(/* webpackChunkName: "scoring" */ '@/views/ScoringView.vue');
-const GeneScoresTableView = () => import(/* webpackChunkName: "gene-scores" */ '@/views/GeneScoresTableView.vue');
-const BatchView = () => import(/* webpackChunkName: "batch" */ '@/views/BatchView.vue');
+const SearchPage = () =>
+  import(/* webpackChunkName: "search" */ '@/views/SearchPage.vue');
+const GeneView = () =>
+  import(/* webpackChunkName: "gene" */ '@/views/GeneView.vue');
+const PageNotFound = () =>
+  import(/* webpackChunkName: "404" */ '@/views/PageNotFound.vue');
+const VariantView = () =>
+  import(/* webpackChunkName: "variant" */ '@/views/VariantView.vue');
+const ScoringView = () =>
+  import(/* webpackChunkName: "scoring" */ '@/views/ScoringView.vue');
+const GeneScoresTableView = () =>
+  import(
+    /* webpackChunkName: "gene-scores" */ '@/views/GeneScoresTableView.vue'
+  );
+const BatchView = () =>
+  import(/* webpackChunkName: "batch" */ '@/views/BatchView.vue');
 
 const routes = [
   {
@@ -35,7 +44,8 @@ const routes = [
   },
   {
     path: '/scoring/:variantInput/:inheritance?/:segregation?/:variantInput2?/:assembly?',
-    alias: '/score/:variantInput/:inheritance?/:segregation?/:variantInput2?/:assembly?',
+    alias:
+      '/score/:variantInput/:inheritance?/:segregation?/:variantInput2?/:assembly?',
     name: 'ScoringView',
     component: ScoringView,
     props: true,

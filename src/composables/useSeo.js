@@ -5,15 +5,15 @@ import { generateMetaTags } from '@/config/seo.config';
 
 export function useSeo(customMeta = {}) {
   const route = useRoute();
-  
+
   const metaTags = computed(() => {
     const meta = toValue(customMeta) || {};
     return generateMetaTags(route, meta);
   });
-  
+
   // Unhead automatically tracks computed refs reactively
   const head = useHead(metaTags);
-  
+
   return {
     head,
     metaTags,
@@ -23,7 +23,7 @@ export function useSeo(customMeta = {}) {
       if (head && typeof head.patch === 'function') {
         head.patch(generateMetaTags(route, meta));
       }
-    }
+    },
   };
 }
 
@@ -31,11 +31,11 @@ export function useGenePageSeo(geneData) {
   const customMeta = computed(() => {
     const gene = toValue(geneData);
     if (!gene || !gene.symbol) return {};
-    
+
     const description = `Explore ${gene.symbol} (${gene.name || 'Gene'}) variants associated with kidney disease. 
       ${gene.inheritance ? `Inheritance: ${gene.inheritance}.` : ''} 
       ${gene.phenotypes ? `Associated conditions: ${gene.phenotypes.slice(0, 3).join(', ')}.` : ''}`;
-    
+
     return {
       title: `${gene.symbol} - ${gene.name || 'Gene Analysis'} | NC-Scorer`,
       description: description.replace(/\s+/g, ' ').trim(),
@@ -43,22 +43,22 @@ export function useGenePageSeo(geneData) {
         (gene.symbol || '').toLowerCase(),
         'kidney disease',
         'genetic variants',
-        ...(gene.phenotypes || []).slice(0, 5).map(p => p.toLowerCase())
-      ]
+        ...(gene.phenotypes || []).slice(0, 5).map((p) => p.toLowerCase()),
+      ],
     };
   });
-  
+
   // Pass the computed ref directly so Unhead reacts when geneData resolves!
   return useSeo(customMeta);
 }
 
 export function useVariantPageSeo(variantData) {
   const route = useRoute();
-  
+
   const customMeta = computed(() => {
     const variant = toValue(variantData);
     if (!variant) return {};
-    
+
     // The variant and scoring routes carry :variantInput; there is no :gene or
     // :variant parameter anywhere in src/router/index.js.
     const params = (route && route.params) || {};
@@ -70,12 +70,12 @@ export function useVariantPageSeo(variantData) {
       : params.symbol;
     const gene = variant.gene || routeSymbol || '';
     const variantId = variant.id || variant.rsid || routeVariant || '';
-    
+
     const description = `Analysis of ${gene} variant ${variantId}. 
       ${variant.consequence ? `Consequence: ${variant.consequence}.` : ''} 
       ${variant.frequency ? `Population frequency: ${variant.frequency}.` : ''} 
       View Nephro Candidate Score and clinical significance.`;
-    
+
     return {
       title: `${variantId} in ${gene} - Variant Analysis | NC-Scorer`,
       description: description.replace(/\s+/g, ' ').trim(),
@@ -84,11 +84,11 @@ export function useVariantPageSeo(variantData) {
         gene.toLowerCase(),
         'variant analysis',
         'kidney disease',
-        variant.consequence?.toLowerCase() || 'genetic variant'
-      ]
+        variant.consequence?.toLowerCase() || 'genetic variant',
+      ],
     };
   });
-  
+
   // Pass computed ref directly
   return useSeo(customMeta);
 }
@@ -99,16 +99,17 @@ export function useBatchPageSeo(batchData) {
     if (!batch || batch.length === 0) {
       return {
         title: 'Batch Variant Processing - Upload Your Data | NC-Scorer',
-        description: 'Process multiple genetic variants at once. Upload VCF, CSV, or TSV files with up to 200 variants for automated Nephro Candidate Score analysis.'
+        description:
+          'Process multiple genetic variants at once. Upload VCF, CSV, or TSV files with up to 200 variants for automated Nephro Candidate Score analysis.',
       };
     }
-    
+
     return {
       title: `Processing ${batch.length} Variants | NC-Scorer Batch Analysis`,
-      description: `Currently analyzing ${batch.length} genetic variants. Export results in multiple formats with comprehensive scoring and annotations.`
+      description: `Currently analyzing ${batch.length} genetic variants. Export results in multiple formats with comprehensive scoring and annotations.`,
     };
   });
-  
+
   // Pass computed ref directly
   return useSeo(customMeta);
 }

@@ -47,9 +47,7 @@ describe('SEO Composable (useSeo.js)', () => {
     it('uses the batch route metadata for /batch', () => {
       currentRoute = appRouter.resolve('/batch');
       const { metaTags } = useSeo();
-      expect(metaTags.value.title).toBe(
-        'Batch Variant Processing | NC-Scorer',
-      );
+      expect(metaTags.value.title).toBe('Batch Variant Processing | NC-Scorer');
     });
 
     it('marks unknown URLs noindex', () => {
@@ -128,7 +126,7 @@ describe('SEO Composable (useSeo.js)', () => {
             name: 'description',
             content: expect.stringContaining('PKD1 (Polycystin 1) variants'),
           }),
-        ])
+        ]),
       );
     });
 
@@ -140,7 +138,9 @@ describe('SEO Composable (useSeo.js)', () => {
       };
 
       const { metaTags } = useGenePageSeo(() => geneState);
-      expect(metaTags.value.title).toBe('COL4A5 - Collagen Type IV Alpha 5 | NC-Scorer');
+      expect(metaTags.value.title).toBe(
+        'COL4A5 - Collagen Type IV Alpha 5 | NC-Scorer',
+      );
     });
   });
 
@@ -155,14 +155,18 @@ describe('SEO Composable (useSeo.js)', () => {
 
       const { metaTags } = useVariantPageSeo(variantData);
 
-      expect(metaTags.value.title).toBe('rs12345 in PKD1 - Variant Analysis | NC-Scorer');
+      expect(metaTags.value.title).toBe(
+        'rs12345 in PKD1 - Variant Analysis | NC-Scorer',
+      );
       expect(metaTags.value.meta).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
             name: 'description',
-            content: expect.stringContaining('Analysis of PKD1 variant rs12345'),
+            content: expect.stringContaining(
+              'Analysis of PKD1 variant rs12345',
+            ),
           }),
-        ])
+        ]),
       );
     });
 
@@ -189,7 +193,9 @@ describe('SEO Composable (useSeo.js)', () => {
       const batchData = ref([]);
       const { metaTags } = useBatchPageSeo(batchData);
 
-      expect(metaTags.value.title).toBe('Batch Variant Processing - Upload Your Data | NC-Scorer');
+      expect(metaTags.value.title).toBe(
+        'Batch Variant Processing - Upload Your Data | NC-Scorer',
+      );
     });
 
     it('dynamically switches title and description when batchData is populated', () => {
@@ -202,7 +208,9 @@ describe('SEO Composable (useSeo.js)', () => {
         { variant: 'var3' },
       ];
 
-      expect(metaTags.value.title).toBe('Processing 3 Variants | NC-Scorer Batch Analysis');
+      expect(metaTags.value.title).toBe(
+        'Processing 3 Variants | NC-Scorer Batch Analysis',
+      );
     });
   });
 });

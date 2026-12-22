@@ -1,4 +1,3 @@
-/* global document, window */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
 
@@ -248,7 +247,9 @@ describe('stale chunk recovery', { timeout: 20000 }, () => {
 
   it('reloads once onto the target route when a chunk fails to load', async () => {
     const router = await bootApplication();
-    const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {});
+    const assign = vi
+      .spyOn(window.location, 'assign')
+      .mockImplementation(() => {});
 
     await router.push('/stale-chunk').catch(() => {});
     await flushPromises();
@@ -265,7 +266,9 @@ describe('stale chunk recovery', { timeout: 20000 }, () => {
     const router = await bootApplication();
     // Set after boot: the initial navigation clears the guard (see below).
     window.sessionStorage.setItem('nc-scorer:chunk-reload', '/stale-chunk');
-    const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {});
+    const assign = vi
+      .spyOn(window.location, 'assign')
+      .mockImplementation(() => {});
 
     await router.push('/stale-chunk').catch(() => {});
     await flushPromises();
@@ -288,7 +291,9 @@ describe('stale chunk recovery', { timeout: 20000 }, () => {
 
   it('notifies rather than reloading for an error that is not a missing chunk', async () => {
     const router = await bootApplication();
-    const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {});
+    const assign = vi
+      .spyOn(window.location, 'assign')
+      .mockImplementation(() => {});
 
     router.onError.length; // the handler registered by main.js is already active
     await router
@@ -313,7 +318,9 @@ describe('stale chunk recovery', { timeout: 20000 }, () => {
 
   it('recovers from a Vite module preload failure after boot', async () => {
     await bootApplication();
-    const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {});
+    const assign = vi
+      .spyOn(window.location, 'assign')
+      .mockImplementation(() => {});
 
     const event = new window.Event('vite:preloadError', { cancelable: true });
     event.payload = new Error('Unable to preload CSS for /assets/batch.OLD.js');

@@ -1,4 +1,3 @@
-/* global localStorage */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 async function loadCache() {
