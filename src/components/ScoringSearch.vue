@@ -202,9 +202,9 @@ const examples = [
     detail: 'Two variants · GRCh38',
     to: {
       name: 'ScoringView',
-      params: { variantInput: '12-88101183-A-G' },
+      params: { variantInput: '12-88101183-T-C' },
       query: {
-        variant2: '12-88077263-G-T',
+        variant2: '12-88077263-C-A',
         inheritance: 'Compound heterozygous (confirmed)',
         segregation: '1',
         assembly: 'GRCh38',

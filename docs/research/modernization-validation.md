@@ -41,6 +41,12 @@ The original Nephrology Genes preset produced five Ensembl errors, including ref
 | NM_033380.3:c.1871G>A     | COL4A5 | 6.881 |
 | 12-88101183-A-G           | CEP290 | 4.061 |
 
+The CEP290 row above is itself a reference-allele mismatch: GRCh38 carries T at
+12:88101183, not A. VEP accepted the submitted allele, returned no CADD score,
+and the variant was scored on the configured CADD default, so 4.061 does not
+describe the intended variant. The examples now ship as `12-88101183-T-C`, and
+an imputed CADD score is disclosed in the variant card.
+
 CSV, TSV, and JSON downloads were checked against the actual results and score weights. These examples demonstrate working input formats; their scores are prioritization outputs.
 
 External latency remains significant: one PKD1 recoder response arrived about 180 seconds after page load, and the three-row run completed at about 240 seconds. A later coordinate request received two HTTP 503 responses before succeeding. The interface now identifies the active annotation/gene-evidence stage, shows completed counts, and offers cancellation. Cancellation invalidates pending UI writes and preserves completed results; it does not abort an upstream dependency request already in flight.

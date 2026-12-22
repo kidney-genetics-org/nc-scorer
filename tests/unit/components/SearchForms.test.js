@@ -34,7 +34,7 @@ describe('Scoring search submission', () => {
         stubs: { RouterLink: true },
       },
     });
-    await wrapper.find('#scoring-variant-input').setValue('12-88101183-A-G');
+    await wrapper.find('#scoring-variant-input').setValue('12-88101183-T-C');
     const selects = wrapper.findAllComponents(components.VSelect);
     selects[0].vm.$emit('update:modelValue', 'GRCh37');
     selects[1].vm.$emit(
@@ -46,17 +46,17 @@ describe('Scoring search submission', () => {
     const second = fields.find((field) =>
       field.props('label')?.includes('Second'),
     );
-    await second.find('input').setValue('12-88077263-G-T');
+    await second.find('input').setValue('12-88077263-C-A');
     await wrapper.find('#segregation-probability-input').setValue('0.2');
     await wrapper.find('form').trigger('submit');
     expect(push).toHaveBeenCalledWith({
       name: 'ScoringView',
-      params: { variantInput: '12-88101183-A-G' },
+      params: { variantInput: '12-88101183-T-C' },
       query: {
         inheritance: 'Compound heterozygous (confirmed)',
         assembly: 'GRCh37',
         segregation: '0.2',
-        variant2: '12-88077263-G-T',
+        variant2: '12-88077263-C-A',
       },
     });
     wrapper.unmount();
@@ -85,7 +85,7 @@ describe('Scoring search submission', () => {
   });
   it('preserves suspected compound inheritance when editing an existing search', () => {
     route.query = {
-      variant2: '12-88077263-G-T',
+      variant2: '12-88077263-C-A',
       inheritance: 'Compound heterozygous (suspected)',
     };
     const wrapper = mountForm();
@@ -135,8 +135,8 @@ describe('Scoring search submission', () => {
   it('preserves both compound variants and entered segregation in named URL fields', async () => {
     const wrapper = mountForm();
     Object.assign(wrapper.vm, {
-      variantInput: '12-88101183-A-G',
-      variantInput2: '12-88077263-G-T',
+      variantInput: '12-88101183-T-C',
+      variantInput2: '12-88077263-C-A',
       inheritance: 'Compound heterozygous (confirmed)',
       segregation: '0.5',
       assembly: 'GRCh38',
@@ -144,12 +144,12 @@ describe('Scoring search submission', () => {
     await wrapper.find('form').trigger('submit');
     expect(push).toHaveBeenCalledWith({
       name: 'ScoringView',
-      params: { variantInput: '12-88101183-A-G' },
+      params: { variantInput: '12-88101183-T-C' },
       query: {
         inheritance: 'Compound heterozygous (confirmed)',
         segregation: '0.5',
         assembly: 'GRCh38',
-        variant2: '12-88077263-G-T',
+        variant2: '12-88077263-C-A',
       },
     });
     wrapper.unmount();
@@ -167,7 +167,7 @@ describe('Scoring search submission', () => {
   });
   it('normalizes query arrays when editing an assessment', () => {
     route.query = {
-      variant2: ['12-88077263-G-T'],
+      variant2: ['12-88077263-C-A'],
       assembly: ['GRCh37'],
       segregation: ['0.3'],
     };
