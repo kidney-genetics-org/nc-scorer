@@ -355,6 +355,7 @@ import { exampleLists } from '@/config/batchViewConfig.js';
 import {
   calculateInheritanceScore,
   calculateNCS,
+  formatScoreForTier,
   parseUnitScore,
   resolveScoreTier,
 } from '@/utils/scoringUtils.js';
@@ -738,11 +739,10 @@ async function processVariants() {
           row.segregation,
         );
         if (row.geneScore !== 'N/A' && row.variantScore !== 'N/A') {
-          row.ncs = calculateNCS(
-            row.geneScore,
-            row.variantScore,
-            row.inheritanceScore,
-          ).toFixed(3);
+          row.ncs = formatScoreForTier(
+            calculateNCS(row.geneScore, row.variantScore, row.inheritanceScore),
+            3,
+          );
           row.status = 'scored';
         }
       }
@@ -969,11 +969,10 @@ async function processVariants() {
           row.segregation,
         );
         if (row.variantScore !== 'N/A' && row.geneScore !== 'N/A') {
-          row.ncs = calculateNCS(
-            row.geneScore,
-            row.variantScore,
-            row.inheritanceScore,
-          ).toFixed(3);
+          row.ncs = formatScoreForTier(
+            calculateNCS(row.geneScore, row.variantScore, row.inheritanceScore),
+            3,
+          );
           row.status = 'scored';
         }
       } catch (err) {

@@ -49,12 +49,36 @@ describe('displayed score agreement', () => {
     [7, '7.00'],
     [3, '3.00'],
     [0, '0.00'],
-    [9.999, '10.00'],
+    // Only an exact 10 may be shown as the scale maximum.
+    [9.996, '9.99'],
+    [9.999, '9.99'],
     [10, '10.00'],
     [4.567, '4.57'],
   ])('formats %s as %s', (score, expected) => {
     expect(formatScoreForTier(score)).toBe(expected);
   });
+
+  // Batch renders three decimals. It used to call toFixed(3) directly and
+  // derive the tier from that rounded string, so 6.9995 displayed as "7.000"
+  // and was exported as High Priority when the score is Moderate.
+  it.each([
+    [6.9995, '6.999', 'Moderate Priority'],
+    [6.9999, '6.999', 'Moderate Priority'],
+    [2.9996, '2.999', 'Low Priority'],
+    [6.999500133159166, '6.999', 'Moderate Priority'],
+    [7, '7.000', 'High Priority'],
+    [3, '3.000', 'Moderate Priority'],
+    [10, '10.000', 'High Priority'],
+  ])(
+    'renders %s at three decimals as %s, still %s',
+    (score, expected, label) => {
+      const shown = formatScoreForTier(score, 3);
+      expect(shown).toBe(expected);
+      // The label batch derives from the displayed value must match the score.
+      expect(resolveScoreTier(Number(shown)).label).toBe(label);
+      expect(resolveScoreTier(score).label).toBe(label);
+    },
+  );
 
   it('never shows a number that belongs to another tier', () => {
     for (let hundredths = 0; hundredths <= 1000; hundredths += 1) {

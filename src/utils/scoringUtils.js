@@ -195,12 +195,11 @@ export function formatScoreForTier(
   round = scoreInterpretationConfig.standardRounding,
 ) {
   if (!Number.isFinite(score)) return '';
-  const { ranges } = scoreInterpretationConfig;
   const snapped = snapScore(score);
   const tier = resolveScoreTier(snapped);
   const factor = 10 ** round;
   let shown = Math.round(snapped * factor) / factor;
-  if (tier !== ranges[ranges.length - 1] && shown >= tier.max) {
+  if (shown >= tier.max && snapped < tier.max) {
     shown = Math.floor(snapped * factor) / factor;
   }
   if (shown < tier.min) {
