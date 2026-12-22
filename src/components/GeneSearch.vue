@@ -71,31 +71,54 @@ export default {
       filterText.value = text;
     };
 
+    // Match quality, best first. `auto-select-first` picks bucket 0, so an
+    // exact symbol or identifier must always rank ahead of a partial match.
+    const MATCH_RANKS = 7;
+    const SUGGESTION_LIMIT = 10;
+
+    /**
+     * Rank one item against the query, or -1 when it does not match.
+     * The query is never tested against the identifier the other way round:
+     * `'COL4A5'.includes('5')` made A1BG (HGNC:5) match almost every query.
+     */
+    const rankItem = (item, query, hgncQuery) => {
+      const symbol = item.symbol ? item.symbol.toLowerCase() : '';
+      const hgncId =
+        item.hgncId === null || item.hgncId === undefined
+          ? ''
+          : String(item.hgncId);
+      const display = item.display ? item.display.toLowerCase() : '';
+
+      if (symbol && symbol === query) return 0;
+      if (hgncId && hgncId === hgncQuery) return 1;
+      if (symbol && symbol.startsWith(query)) return 2;
+      if (hgncId && hgncId.startsWith(hgncQuery)) return 3;
+      if (symbol && symbol.includes(query)) return 4;
+      if (hgncId && hgncId.includes(hgncQuery)) return 5;
+      if (display && display.includes(query)) return 6;
+      return -1;
+    };
+
     // Filtered items based on current search query - limited to 10 suggestions
     const filteredItems = computed(() => {
-      if (!filterText.value) return [];
+      const query = (filterText.value || '').trim().toLowerCase();
+      if (!query) return [];
 
-      const query = filterText.value.toLowerCase();
-      return autocompleteItems.value
-        .filter((item) => {
-          // Match against symbol
-          if (item.symbol && item.symbol.toLowerCase().includes(query))
-            return true;
+      // Accept both 'HGNC:9008' and '9008' when matching identifiers
+      const hgncQuery = query.startsWith('hgnc:')
+        ? query.slice(5).trim()
+        : query;
 
-          // Match against HGNC ID
-          if (item.hgncId) {
-            const hgncIdStr = String(item.hgncId);
-            if (query.includes(hgncIdStr)) return true;
-            if (hgncIdStr.includes(query)) return true;
-          }
+      // Bucket by match quality instead of sorting ~19k matches per keystroke
+      const buckets = Array.from({ length: MATCH_RANKS }, () => []);
+      for (const item of autocompleteItems.value) {
+        const rank = rankItem(item, query, hgncQuery);
+        if (rank >= 0 && buckets[rank].length < SUGGESTION_LIMIT) {
+          buckets[rank].push(item);
+        }
+      }
 
-          // Match against display string
-          if (item.display && item.display.toLowerCase().includes(query))
-            return true;
-
-          return false;
-        })
-        .slice(0, 10); // Limited to 10 suggestions for better UX
+      return buckets.flat().slice(0, SUGGESTION_LIMIT);
     });
 
     // Load both symbol and HGNC indices
