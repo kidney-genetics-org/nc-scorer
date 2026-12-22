@@ -71,7 +71,10 @@ describe('gene search indices', () => {
     expect(await fetchGeneSearchIndices({ apiCache })).toEqual(result);
     await fetchAllGeneScores({ apiCache });
     expect(axios.get).toHaveBeenCalledTimes(1);
-    expect(axios.get).toHaveBeenCalledWith(geneApiConfig.geneInfoSummaryUrl);
+    expect(axios.get).toHaveBeenCalledWith(
+      geneApiConfig.geneInfoSummaryUrl,
+      expect.objectContaining({ timeout: 15000 }),
+    );
   });
 
   it('skips rows without a usable symbol or HGNC ID', async () => {
@@ -211,6 +214,7 @@ describe('fetchGeneDetails', () => {
       await fetchGeneDetails(input);
       expect(axios.get).toHaveBeenCalledWith(
         `${geneApiConfig.geneDetailsBaseUrl}${canonicalSymbol}.json`,
+        expect.objectContaining({ timeout: 15000 }),
       );
     },
   );

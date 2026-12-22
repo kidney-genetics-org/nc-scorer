@@ -25,7 +25,10 @@ describe('gene request budgets', () => {
 
     // Identical in-flight requests are shared by URL, so a request without a
     // deadline also blocks every later caller, including a batch "Cancel".
-    expect(axios.get).toHaveBeenCalledTimes(4);
+    // Two requests cover all three calls: the search indices are derived from
+    // the gene summary, so fetchAllGeneScores is served from that same cache
+    // entry and only the summary and the gene detail page reach the network.
+    expect(axios.get).toHaveBeenCalledTimes(2);
     for (const [, config] of axios.get.mock.calls) {
       expect(config).toMatchObject({ timeout: 15000 });
     }
