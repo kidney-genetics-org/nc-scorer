@@ -1,5 +1,6 @@
 // src/services/logService.js
-import { computed, shallowReactive, markRaw } from 'vue';
+import { computed, markRaw, ref, watchEffect } from 'vue';
+import { getActivePinia } from 'pinia';
 import { useSettingsStore } from '@/stores/settingsStore';
 
 // Define log levels as an enum-like object with names for display and serialization
@@ -20,28 +21,59 @@ let CONSOLE_ECHO_ENABLED = false;
 // Flag to prevent recursive logging
 let isLogging = false;
 
-/**
- * Get the initial log level from settings store or default to DEBUG
- * @returns {number} The log level value from LogLevel enum
- */
-function getInitialLogLevel() {
-  try {
-    const settingsStore = useSettingsStore();
-    if (settingsStore.logLevel && LogLevel.names.includes(settingsStore.logLevel)) {
-      return LogLevel[settingsStore.logLevel];
-    }
-  } catch {
-    // If store is not available (during initialization), fall back to default
-    console.debug('Settings store not available during log service initialization, using default level');
-  }
-  return LogLevel.DEBUG; // Default to DEBUG level to show all messages
+// Full annotation payloads are logged at DEBUG. Until the user opts in through
+// the log viewer, a production session keeps them out of memory and out of any
+// downloaded log file.
+const DEFAULT_LOG_LEVEL = import.meta.env?.PROD ? LogLevel.INFO : LogLevel.DEBUG;
+
+// Log state is deliberately NOT reactive. `logService.debug()` is called from
+// inside computed properties, and a reactive read or write there would make
+// every such caller a subscriber of the log, so appending or clearing entries
+// would re-run the caller and re-log its payload.
+const state = {
+  logEntries: [],
+  currentLogLevel: DEFAULT_LOG_LEVEL
+};
+
+// Explicit change counter for the log viewer, which cannot observe the plain
+// state above. The counter is kept outside the ref because `version.value++`
+// would *read* the ref, which would subscribe a logging computed to it again.
+let versionCounter = 0;
+const version = ref(0);
+
+function bumpVersion() {
+  version.value = ++versionCounter;
 }
 
-// State for logging system using Vue reactivity, but with shallowReactive to avoid deep reactivity issues
-const state = shallowReactive({
-  logEntries: [],
-  currentLogLevel: getInitialLogLevel()
-});
+// The active Pinia instance whose saved log level has already been applied.
+let boundPinia = null;
+
+/**
+ * Read the persisted log level once per application.
+ *
+ * Pinia is installed in main.js, after this module is first imported, so the
+ * saved level can only be resolved on first use. The store read runs inside a
+ * short-lived effect so that logging from a computed property never subscribes
+ * that computed to the settings store.
+ */
+function syncLogLevelFromSettings() {
+  const pinia = getActivePinia();
+  if (!pinia || pinia === boundPinia) return;
+  boundPinia = pinia;
+  const stop = watchEffect(() => {
+    try {
+      const saved = useSettingsStore().logLevel;
+      if (LogLevel.names.includes(saved) && LogLevel[saved] !== state.currentLogLevel) {
+        state.currentLogLevel = LogLevel[saved];
+        // The viewer caches the level against the version counter.
+        bumpVersion();
+      }
+    } catch (error) {
+      console.debug('Settings store unavailable for log level:', error.message);
+    }
+  });
+  stop();
+}
 
 /**
  * Add a log entry if it meets the current log level threshold
@@ -54,6 +86,8 @@ function addLogEntry(level, ...args) {
   isLogging = true;
   
   try {
+    syncLogLevelFromSettings();
+
     // Only log if level is >= currentLogLevel
     if (level < state.currentLogLevel) {
       isLogging = false;
@@ -100,6 +134,7 @@ function addLogEntry(level, ...args) {
     
     // Add to state and trim if necessary
     state.logEntries.push(entry);
+    bumpVersion();
     
     // Only output to console if console echo is enabled
     if (CONSOLE_ECHO_ENABLED) {
@@ -133,7 +168,11 @@ function addLogEntry(level, ...args) {
  */
 function setLevel(level) {
   if (level >= LogLevel.DEBUG && level <= LogLevel.ERROR) {
+    // An explicit choice wins over the persisted value for the rest of the
+    // session, so bind first and then overwrite.
+    syncLogLevelFromSettings();
     state.currentLogLevel = level;
+    bumpVersion();
     try {
       const settingsStore = useSettingsStore();
       settingsStore.setLogLevel(LogLevel.names[level]);
@@ -151,6 +190,7 @@ function setLevel(level) {
 function clear() {
   const count = state.logEntries.length;
   state.logEntries = [];
+  bumpVersion();
   addLogEntry(LogLevel.INFO, `Cleared ${count} log entries`);
 }
 
@@ -160,6 +200,7 @@ function clear() {
  */
 function setConsoleEcho(enabled) {
   CONSOLE_ECHO_ENABLED = !!enabled;
+  bumpVersion();
   addLogEntry(LogLevel.INFO, `Console echo ${CONSOLE_ECHO_ENABLED ? 'enabled' : 'disabled'}`);
 }
 
@@ -256,10 +297,22 @@ export const logService = {
   clear,
   setConsoleEcho,
   
-  // Readonly properties via computed for reactivity
-  entries: computed(() => state.logEntries),
-  currentLogLevel: computed(() => state.currentLogLevel),
-  consoleEcho: computed(() => CONSOLE_ECHO_ENABLED)
+  // Readonly properties via computed, driven by the explicit version counter
+  // rather than by reactive log state
+  version: computed(() => version.value),
+  entries: computed(() => {
+    version.value;
+    return state.logEntries;
+  }),
+  currentLogLevel: computed(() => {
+    version.value;
+    syncLogLevelFromSettings();
+    return state.currentLogLevel;
+  }),
+  consoleEcho: computed(() => {
+    version.value;
+    return CONSOLE_ECHO_ENABLED;
+  })
 };
 
 export default logService;

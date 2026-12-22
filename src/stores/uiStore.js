@@ -1,6 +1,6 @@
 // src/stores/uiStore.js
 import { defineStore } from 'pinia';
-import { ref, reactive, computed } from 'vue';
+import { ref, reactive, computed, watch } from 'vue';
 
 /**
  * UI store to manage application-wide UI state
@@ -71,16 +71,30 @@ export const useUiStore = defineStore('ui', () => {
   
   function closeNotification() {
     notification.visible = false;
-    
-    // Process queue after a short delay
-    setTimeout(() => {
-      if (notification.queue.length > 0) {
+  }
+
+  // Vuetify writes `visible` directly when the snackbar times out, so
+  // closeNotification() is not the only way a notification is dismissed. Drain
+  // the queue on every transition to hidden, otherwise a queued message is
+  // stuck until some unrelated close surfaces it later.
+  let queueTimer = null;
+  watch(
+    () => notification.visible,
+    (visible) => {
+      if (visible) return;
+      clearTimeout(queueTimer);
+      queueTimer = setTimeout(() => {
+        queueTimer = null;
+        if (notification.queue.length === 0) return;
         const next = notification.queue.shift();
         Object.assign(notification, next, { visible: true });
-      }
-    }, 300);
-  }
-  
+      }, 300);
+    },
+    // Sync flush: a notification shown and dismissed within one tick nets out
+    // to no change for a batched watcher, which would drop the queued message.
+    { flush: 'sync' },
+  );
+
   function notifyError(message, options = {}) {
     notify(message, { color: 'error', timeout: 8000, ...options });
   }
@@ -93,9 +107,13 @@ export const useUiStore = defineStore('ui', () => {
     notify(message, { color: 'success', timeout: 4000, ...options });
   }
   
-  function notifyRetry(variantId, attempt, error) {
-    const maxRetries = 4;
-    const message = `Retry ${attempt}/${maxRetries} for variant ${variantId}: ${error}`;
+  function notifyRetry(variantId, attempt, error, maxRetries = null) {
+    // Only claim a limit the caller actually enforces.
+    const progress =
+      Number.isFinite(maxRetries) && maxRetries > 0
+        ? `${attempt}/${maxRetries}`
+        : `${attempt}`;
+    const message = `Retry ${progress} for variant ${variantId}: ${error}`;
     notify(message, { 
       color: 'warning',
       timeout: 3000
