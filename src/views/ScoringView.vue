@@ -273,20 +273,43 @@ export default {
     const initialGeneSymbol =
       coordinateCache.getGeneSymbol(variantInput.value, assembly.value) || '';
 
+    /**
+     * Assessment state collected from the cards.
+     *
+     * The compound heterozygous fields are written only when VariantCard
+     * reports a pair, so they are absent for a single-variant assessment.
+     * @typedef {Object} ScoreState
+     * @property {number|null} geneScore - Measured gene score in `[0, 1]`.
+     * @property {string} geneSymbol - Gene the assessment resolved to.
+     * @property {number|null} variantScore - Measured variant score in `[0, 1]`.
+     * @property {number|null} inheritanceScore - Computed inheritance score in `[0, 1]`.
+     * @property {string} inheritancePattern - Inheritance pattern in force.
+     * @property {Object|null} variantData - Payload emitted by VariantCard.
+     * @property {Object|null} secondVariantData - Payload for the second allele.
+     * @property {Object|null} geneData - Payload emitted by GeneCard.
+     * @property {Object|null} inheritanceData - Payload emitted by InheritanceCard.
+     * @property {number} [variant1Score] - First allele's score, compound het only.
+     * @property {number} [variant2Score] - Second allele's score, compound het only.
+     * @property {string} [variant1] - First allele's input, compound het only.
+     * @property {string} [variant2] - Second allele's input, compound het only.
+     */
+
     // Create reactive state to store component data
-    const scoreState = reactive({
-      geneScore: null,
-      geneSymbol: initialGeneSymbol,
-      variantScore: null,
-      inheritanceScore: null,
-      // Add new properties to hold the driver data
-      inheritancePattern: inheritance.value || 'Unknown',
-      // Store additional data that might be needed
-      variantData: null,
-      secondVariantData: null,
-      geneData: null,
-      inheritanceData: null,
-    });
+    const scoreState = reactive(
+      /** @type {ScoreState} */ ({
+        geneScore: null,
+        geneSymbol: initialGeneSymbol,
+        variantScore: null,
+        inheritanceScore: null,
+        // Add new properties to hold the driver data
+        inheritancePattern: inheritance.value || 'Unknown',
+        // Store additional data that might be needed
+        variantData: null,
+        secondVariantData: null,
+        geneData: null,
+        inheritanceData: null,
+      }),
+    );
 
     watch(
       assessmentKey,

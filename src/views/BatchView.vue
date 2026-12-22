@@ -536,6 +536,33 @@ function prefillTextArea(variants) {
   }
 }
 
+/**
+ * One row of the batch table.
+ *
+ * A score is `'N/A'` until it has been measured; a row that fails keeps the
+ * placeholder, so every score is either a measured number or that placeholder.
+ * @typedef {Object} BatchRow
+ * @property {string} variant - The variant exactly as entered.
+ * @property {string} inheritance - Resolved inheritance pattern, or the raw text when unrecognised.
+ * @property {string} [inheritanceError] - Why the inheritance text was rejected.
+ * @property {string|null} segregation - Segregation p-value as entered, or null when omitted.
+ * @property {string|null} normalizedVariant - Variant in the form sent to the API.
+ * @property {number|'N/A'} variantScore - Measured variant score in `[0, 1]`.
+ * @property {string} geneSymbol - Prioritized gene symbol, or 'N/A'.
+ * @property {number|'N/A'} geneScore - Measured gene score in `[0, 1]`.
+ * @property {number|'N/A'} inheritanceScore - Computed inheritance score in `[0, 1]`.
+ * @property {string} ncs - Formatted Nephro Candidate Score, or 'N/A'.
+ * @property {boolean} segregationPenaltyApplied - Whether the missing-segregation penalty applied.
+ * @property {string} error - Failure message shown for the row.
+ * @property {string} notice - Advisory note shown for the row.
+ * @property {string} status - 'pending', 'scored' or 'failed'.
+ */
+
+/**
+ * Split one input line into the fields a row starts from.
+ * @param {string} line - A tab-separated input line.
+ * @returns {Pick<BatchRow, 'variant'|'inheritance'|'inheritanceError'|'segregation'>} Parsed fields.
+ */
 function parseInputLine(line) {
   const parts = line.split('\t');
   const { inheritance, error } = resolveInheritance(parts[1]);
@@ -550,6 +577,13 @@ function parseInputLine(line) {
   };
 }
 
+/**
+ * Read a measured score from an API payload.
+ * @param {unknown} value - Raw score from the API.
+ * @param {string} name - Score name used in the error message.
+ * @returns {number} The measured score in `[0, 1]`.
+ * @throws {Error} When the payload carries no usable score.
+ */
 function parseApiScore(value, name) {
   const score = parseUnitScore(value);
   if (score === null) {
@@ -560,6 +594,12 @@ function parseApiScore(value, name) {
   return score;
 }
 
+/**
+ * Copy one annotation result onto its row, or mark the row failed.
+ * @param {BatchRow} row - The row being scored.
+ * @param {Object} annotation - Annotation entry returned for the variant.
+ * @returns {void}
+ */
 function assignAnnotationToRow(row, annotation) {
   if (!annotation) {
     row.error = 'No annotation data found in response';
@@ -612,7 +652,8 @@ async function processVariants() {
     lines.map((line) => {
       const { variant, inheritance, inheritanceError, segregation } =
         parseInputLine(line);
-      return {
+      /** @type {BatchRow} */
+      const row = {
         variant,
         inheritance,
         inheritanceError,
@@ -628,6 +669,7 @@ async function processVariants() {
         notice: '',
         status: 'pending',
       };
+      return row;
     }),
   );
 
@@ -742,7 +784,10 @@ async function processVariants() {
           row.inheritance,
           row.segregation,
         );
-        if (row.geneScore !== 'N/A' && row.variantScore !== 'N/A') {
+        // parseApiScore throws rather than returning the placeholder, so the
+        // gene score is measured by this point; only the variant score, set
+        // during annotation, can still be unavailable.
+        if (row.variantScore !== 'N/A') {
           row.ncs = formatScoreForTier(
             calculateNCS(row.geneScore, row.variantScore, row.inheritanceScore),
             3,
@@ -972,7 +1017,10 @@ async function processVariants() {
           row.inheritance,
           row.segregation,
         );
-        if (row.variantScore !== 'N/A' && row.geneScore !== 'N/A') {
+        // parseApiScore throws rather than returning the placeholder, so the
+        // gene score is measured by this point; only the variant score, set
+        // during annotation, can still be unavailable.
+        if (row.variantScore !== 'N/A') {
           row.ncs = formatScoreForTier(
             calculateNCS(row.geneScore, row.variantScore, row.inheritanceScore),
             3,

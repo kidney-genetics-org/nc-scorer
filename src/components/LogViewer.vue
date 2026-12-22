@@ -131,7 +131,9 @@ import { logService, LogLevel } from '@/services/logService';
 
 const uiStore = useUiStore();
 const toggleLogViewer = uiStore.closeLogViewer;
-const openingControl = document.activeElement;
+// The element that opened the dialog is a focusable control, so focus is
+// restored to it on unmount.
+const openingControl = /** @type {HTMLElement|null} */ (document.activeElement);
 onUnmounted(() => openingControl?.focus({ preventScroll: true }));
 
 const searchText = ref('');

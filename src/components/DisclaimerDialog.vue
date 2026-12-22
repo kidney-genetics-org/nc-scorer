@@ -85,7 +85,11 @@ export default {
   },
   emits: ['acknowledged', 'closed'],
   setup(props, { emit }) {
-    const openingControl = document.activeElement;
+    // The element that opened the dialog is a focusable control, so focus is
+    // restored to it on unmount.
+    const openingControl = /** @type {HTMLElement|null} */ (
+      document.activeElement
+    );
     onUnmounted(() => openingControl?.focus({ preventScroll: true }));
     const { saveDisclaimerAcknowledgment, getFormattedAcknowledgmentDate } =
       useDisclaimer();
