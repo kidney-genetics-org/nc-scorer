@@ -14,9 +14,11 @@ const pendingGeneRequests = new Map();
  * cancelled request ends the retry loop instead of starting another attempt.
  *
  * @param {string} url - The request that was cancelled.
- * @returns {Error} An abort error carrying the conventional axios code.
+ * @returns {import('@/types.js').ApiError} An abort error carrying the
+ *   conventional axios code.
  */
 function geneAbortError(url) {
+  /** @type {import('@/types.js').ApiError} */
   const error = new Error(`Gene request cancelled: ${url}`);
   error.name = 'AbortError';
   error.code = 'ERR_CANCELED';
