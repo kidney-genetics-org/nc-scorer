@@ -92,4 +92,16 @@ describe('methodology reading page', () => {
       'De novo, unknown, and suspected compound heterozygous patterns',
     );
   });
+
+  it('describes segregation as a p-value where lower means stronger evidence', async () => {
+    await render();
+    const explanation = wrapper.find('#segregation-section').text();
+    expect(explanation).toContain('p-value');
+    expect(explanation).toContain(
+      'Lower values indicate stronger segregation evidence',
+    );
+    expect(explanation).toContain('p ≤ 0.001');
+    expect(explanation).toContain('p = 1');
+    expect(explanation).not.toMatch(/segregation probability/i);
+  });
 });

@@ -29,7 +29,9 @@ export const scoringParameters = {
 };
 
 /**
- * List of inheritance patterns where segregation probability should be disabled
+ * List of inheritance patterns that carry no segregation evidence.
+ * The segregation p-value input is hidden for these patterns, and any value
+ * that still reaches scoring (batch input, saved links) is ignored.
  */
 export const noSegregationPatterns = ['Denovo', 'Unknown', 'Compound heterozygous (suspected)'];
 
