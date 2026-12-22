@@ -578,3 +578,74 @@ describe('batch scoring integrity', () => {
     wrapper.unmount();
   });
 });
+
+describe('batch inheritance label handling', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    queryVariant.mockResolvedValue(annotation());
+    fetchGeneDetails.mockResolvedValue({ data: { ngs: 0.5 } });
+  });
+
+  it.each([
+    ['De novo', 'Denovo'],
+    ['de novo', 'Denovo'],
+    ['DENOVO', 'Denovo'],
+    ['homozygous recessive', 'Homozygous recessive'],
+    ['X-Linked Recessive', 'X-linked recessive'],
+    ['  inherited   dominant  ', 'Inherited dominant'],
+  ])(
+    'normalizes the recognised label %s to the canonical key %s',
+    async (typed, canonical) => {
+      const wrapper = mountBatch();
+      wrapper.vm.variantsInput = `16-2090952-G-A\t${typed}\t0.5`;
+      await wrapper.vm.processVariants();
+      expect(wrapper.vm.batchResults[0].error).toBe('');
+      expect(wrapper.vm.batchResults[0].inheritance).toBe(canonical);
+      wrapper.unmount();
+    },
+  );
+
+  it('scores a recognised alias identically to its canonical label', async () => {
+    const wrapper = mountBatch();
+    wrapper.vm.variantsInput = '16-2090952-G-A\tDenovo';
+    await wrapper.vm.processVariants();
+    const canonical = wrapper.vm.batchResults[0].ncs;
+    wrapper.vm.variantsInput = '16-2090952-G-A\tDe novo';
+    await wrapper.vm.processVariants();
+    const alias = wrapper.vm.batchResults[0];
+    expect(alias.error).toBe('');
+    expect(alias.ncs).toBe(canonical);
+    expect(alias.ncs).not.toBe('N/A');
+    wrapper.unmount();
+  });
+
+  it('fails rows with an unrecognised inheritance label instead of scoring them as Unknown', async () => {
+    const wrapper = mountBatch();
+    wrapper.vm.variantsInput = '16-2090952-G-A\tmaternally inherited';
+    await wrapper.vm.processVariants();
+    await wrapper.vm.$nextTick();
+    const row = wrapper.vm.batchResults[0];
+    expect(row.status).toBe('failed');
+    expect(row.ncs).toBe('N/A');
+    expect(row.error).toContain('maternally inherited');
+    expect(row.error).toContain('Homozygous recessive');
+    expect(queryVariant).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain('maternally inherited');
+    wrapper.unmount();
+  });
+
+  it('shows and exports the inheritance and segregation actually used', async () => {
+    const wrapper = mountBatch();
+    wrapper.vm.variantsInput = '16-2090952-G-A\tde novo';
+    await wrapper.vm.processVariants();
+    await wrapper.vm.$nextTick();
+    expect(wrapper.text()).toContain('Denovo');
+    wrapper.vm.downloadResults('CSV');
+    const csv = downloadFile.mock.calls[0][0];
+    const [header, firstRow] = csv.split('\n');
+    expect(header).toContain('Inheritance');
+    expect(header).toContain('Segregation');
+    expect(firstRow).toContain('Denovo');
+    wrapper.unmount();
+  });
+});

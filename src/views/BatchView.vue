@@ -22,13 +22,23 @@
         </p>
         <p class="text-caption mb-4">
           Format:
-          <code>Variant &lt;TAB&gt; Inheritance &lt;TAB&gt; Segregation</code>
+          <code
+            >Variant &lt;TAB&gt; Inheritance &lt;TAB&gt; Segregation
+            p-value</code
+          >
           <br />
-          Omitted inheritance defaults to 'Unknown'; omitted segregation is
-          treated as missing.
+          Inheritance accepts {{ inheritanceLabelList }} (case-insensitive; "de
+          novo" is accepted for Denovo). An unrecognised label fails the row.
+          Omitted inheritance defaults to 'Unknown'.
           <br />
-          <strong>Note:</strong> Omitting segregation data for inheritance
-          patterns that expect it reduces the inheritance component by 20%.
+          The third column is a segregation p-value between 0 and 1, where
+          <strong>lower means stronger evidence</strong> (p ≤ 0.001 earns the
+          maximum credit, p = 1 adds none).
+          <br />
+          <strong>Note:</strong> Omitting the p-value for inheritance patterns
+          that expect it reduces the inheritance component by 20%. A value
+          supplied for {{ noSegregationPatternList }} is ignored, because those
+          patterns carry no segregation evidence.
         </p>
         <v-textarea
           v-model="variantsInput"
@@ -299,6 +309,14 @@
             </span>
             <span v-else class="text-medium-emphasis">—</span>
           </template>
+          <template #[`item.segregation`]="{ item }">
+            <span v-if="item.segregation !== null" class="score-value">
+              {{ item.segregation }}
+            </span>
+            <span v-else class="text-medium-emphasis" title="Not provided">
+              —
+            </span>
+          </template>
           <template #[`item.error`]="{ item }">
             <span
               v-if="item.status === 'cancelled'"
@@ -313,6 +331,9 @@
             >
               In progress...
             </span>
+            <p v-if="item.notice" class="row-error text-medium-emphasis">
+              {{ item.notice }}
+            </p>
           </template>
         </v-data-table>
       </v-card-text>
@@ -335,10 +356,61 @@ import {
   parseUnitScore,
 } from '@/utils/scoringUtils.js';
 import { normalizeVariant, validateVariant } from '@/utils/validationUtils.js';
+import {
+  baseScores,
+  noSegregationPatterns,
+} from '@/config/inheritanceConfig.js';
 
 const hasTranscriptVersion = (variant) => /^[A-Z]{2}_\d+\.\d+:/i.test(variant);
 const stripTranscriptVersion = (variant) =>
   variant.replace(/(\.[0-9]+)(:)/, '$2');
+
+/** Canonical inheritance labels accepted in batch input, in documented order. */
+const INHERITANCE_LABELS = Object.keys(baseScores);
+
+/** Collapse case, hyphens, underscores and repeated whitespace for matching. */
+const inheritanceLookupKey = (label) =>
+  String(label)
+    .toLowerCase()
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/**
+ * Map of accepted spellings to their canonical inheritance key. Built from the
+ * documented labels so a configuration change cannot leave this list stale.
+ */
+const INHERITANCE_ALIASES = new Map(
+  INHERITANCE_LABELS.map((label) => [inheritanceLookupKey(label), label]),
+);
+// Obvious spellings of the canonical "Denovo" key.
+for (const alias of ['de novo', 'denovo']) {
+  INHERITANCE_ALIASES.set(inheritanceLookupKey(alias), 'Denovo');
+}
+
+/**
+ * Resolve user-supplied inheritance text to a canonical key.
+ *
+ * @param {string} text - Raw inheritance text from the input line.
+ * @returns {{ inheritance: string|null, error: string }} Canonical key, or an
+ *   actionable error naming every accepted label when the text is unrecognised.
+ */
+function resolveInheritance(text) {
+  const raw = (text || '').trim();
+  if (!raw) return { inheritance: 'Unknown', error: '' };
+  const canonical = INHERITANCE_ALIASES.get(inheritanceLookupKey(raw));
+  if (!canonical) {
+    return {
+      inheritance: null,
+      error: `Unrecognised inheritance pattern "${raw}". Use one of: ${INHERITANCE_LABELS.join(', ')} (case-insensitive; "de novo" is accepted for Denovo), or leave the column empty for Unknown.`,
+    };
+  }
+  return { inheritance: canonical, error: '' };
+}
+
+/** Human-readable label lists for the input instructions. */
+const inheritanceLabelList = INHERITANCE_LABELS.join(', ');
+const noSegregationPatternList = noSegregationPatterns.join(', ');
 
 const MAX_VARIANTS = 200;
 
@@ -394,7 +466,9 @@ const tableHeaders = [
   { title: 'Gene Score', key: 'geneScore' },
   { title: 'Variant Score', key: 'variantScore' },
   { title: 'Inheritance Score', key: 'inheritanceScore' },
-  { title: 'Error', key: 'error', sortable: false },
+  { title: 'Inheritance', key: 'inheritance' },
+  { title: 'Segregation', key: 'segregation' },
+  { title: 'Error / notes', key: 'error', sortable: false },
 ];
 
 const hasValidInput = computed(() => {
@@ -416,9 +490,13 @@ function prefillTextArea(variants) {
 
 function parseInputLine(line) {
   const parts = line.split('\t');
+  const { inheritance, error } = resolveInheritance(parts[1]);
   return {
     variant: parts[0]?.trim() || '',
-    inheritance: parts[1]?.trim() || 'Unknown',
+    // Unrecognised text keeps its raw form so the table and export show what
+    // was entered; the row fails instead of being scored as Unknown.
+    inheritance: inheritance ?? parts[1].trim(),
+    inheritanceError: error,
     segregation:
       parts[2] !== undefined && parts[2].trim() !== '' ? parts[2].trim() : null,
   };
@@ -484,10 +562,12 @@ async function processVariants() {
   // Preallocate rows in exact input order as reactive objects
   const rows = reactive(
     lines.map((line) => {
-      const { variant, inheritance, segregation } = parseInputLine(line);
+      const { variant, inheritance, inheritanceError, segregation } =
+        parseInputLine(line);
       return {
         variant,
         inheritance,
+        inheritanceError,
         segregation,
         normalizedVariant: null,
         variantScore: 'N/A',
@@ -496,6 +576,7 @@ async function processVariants() {
         inheritanceScore: 'N/A',
         ncs: 'N/A',
         error: '',
+        notice: '',
         status: 'pending',
       };
     }),
@@ -513,6 +594,19 @@ async function processVariants() {
         'Gene symbols alone cannot be scored. Enter a specific HGVS variant or chromosome-position-reference-alternate coordinates.';
       row.status = 'failed';
       continue;
+    }
+    if (row.inheritanceError) {
+      row.error = row.inheritanceError;
+      row.status = 'failed';
+      continue;
+    }
+    if (
+      row.segregation !== null &&
+      noSegregationPatterns.includes(row.inheritance)
+    ) {
+      // Accepted, but scoring ignores it: these patterns carry no segregation
+      // evidence, so the value must not look like it influenced the score.
+      row.notice = `Segregation p-value ignored: "${row.inheritance}" carries no segregation evidence.`;
     }
     const normalized = normalizeVariant(row.variant);
     const validation = validateVariant(normalized);
@@ -859,6 +953,8 @@ function downloadResults(format) {
     row.geneScore,
     row.variantScore,
     row.inheritanceScore,
+    row.inheritance,
+    row.segregation,
     row.error,
   ]);
 
