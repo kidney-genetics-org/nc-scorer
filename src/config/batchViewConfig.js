@@ -1,6 +1,7 @@
 /**
  * Configuration for example variant lists used in the BatchView
- * Checked against Ensembl GRCh38 on 2026-09-11. Examples demonstrate input
+ * Reference alleles checked against the Ensembl GRCh38 reference sequence
+ * on 2026-12-22 (12:88101183 is T, 12:88077263 is C). Examples demonstrate input
  * formats, not a clinical classification. Selecting a preset selects its assembly.
  */
 export const exampleLists = [
@@ -12,7 +13,7 @@ export const exampleLists = [
     variants: [
       'NM_001009944.3:c.11935C>T', // PKD1
       'NM_033380.3:c.1871G>A', // COL4A5
-      '12-88101183-A-G', // CEP290
+      '12-88101183-T-C', // CEP290
     ],
   },
   {
@@ -22,7 +23,7 @@ export const exampleLists = [
     variants: [
       'NM_001009944.3:c.11935C>T', // PKD1
       'NM_033380.3:c.1871G>A', // COL4A5
-      '12-88101183-A-G', // CEP290
+      '12-88101183-T-C', // CEP290
     ],
   },
   {
@@ -31,7 +32,7 @@ export const exampleLists = [
     assembly: 'GRCh38',
     variants: [
       '16-2090952-G-A', // PKD1
-      '12-88101183-A-G', // CEP290
+      '12-88101183-T-C', // CEP290
     ],
   },
   {
@@ -41,7 +42,7 @@ export const exampleLists = [
     variants: [
       'NM_001009944.3:c.11935C>T\tInherited dominant\t0.95',
       'NM_033380.3:c.1871G>A\tX-linked recessive\t0.9',
-      '12-88101183-A-G\tHomozygous recessive\t1',
+      '12-88101183-T-C\tHomozygous recessive\t1',
     ],
   },
 ];

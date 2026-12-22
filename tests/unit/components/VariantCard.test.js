@@ -413,4 +413,227 @@ describe('VariantCard Component (VariantCard.vue)', () => {
 
     expect(wrapper.text()).toContain('Cached');
   });
+
+  it('warns when VEP reports a reference allele discrepancy', async () => {
+    const data = createMockVariantResult('12-88101183-A-G');
+    data.annotationData[0].transcript_consequences[0].given_ref = 'A';
+    data.annotationData[0].transcript_consequences[0].used_ref = 'T';
+    queryVariant.mockResolvedValueOnce({ data });
+    const wrapper = mountWithPlugins(VariantCard, {
+      props: { variantInput: '12-88101183-A-G' },
+      global: { provide: { retryState: createMockRetryState() } },
+    });
+    await flushPromises();
+    expect(wrapper.text()).toContain('Reference allele mismatch');
+    expect(wrapper.text()).toContain('A');
+    expect(wrapper.text()).toContain('T');
+    wrapper.unmount();
+  });
+
+  it('does not warn when the submitted reference allele matches', async () => {
+    const data = createMockVariantResult('12-88101183-T-C');
+    data.annotationData[0].transcript_consequences[0].given_ref = 'T';
+    data.annotationData[0].transcript_consequences[0].used_ref = 'T';
+    queryVariant.mockResolvedValueOnce({ data });
+    const wrapper = mountWithPlugins(VariantCard, {
+      props: { variantInput: '12-88101183-T-C' },
+      global: { provide: { retryState: createMockRetryState() } },
+    });
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('Reference allele mismatch');
+    wrapper.unmount();
+  });
+
+  it('reads frequencies from every co-located record, not only the first', async () => {
+    const data = createMockVariantResult('22-36265860-A-G');
+    // An HGMD/COSMIC style record with no frequencies comes first, as for
+    // APOL1 rs73885319; the gnomAD record follows.
+    data.annotationData[0].colocated_variants = [
+      { id: 'CM1613', somatic: 1 },
+      { id: 'rs73885319', frequencies: { G: { gnomadg: 0.0624 } } },
+    ];
+    queryVariant.mockResolvedValueOnce({ data });
+    const wrapper = mountWithPlugins(VariantCard, {
+      props: { variantInput: '22-36265860-A-G' },
+      global: { provide: { retryState: createMockRetryState() } },
+    });
+    await flushPromises();
+    expect(wrapper.vm.frequencyExtracted).toEqual(
+      expect.objectContaining({ gnomadg: 0.0624 }),
+    );
+    expect(wrapper.text()).toContain('Population frequencies');
+    expect(wrapper.text()).toContain('0.0624');
+    expect(
+      wrapper.emitted('variant-score-updated').at(-1)[0].frequencyExtracted
+        .gnomadg,
+    ).toBe(0.0624);
+    wrapper.unmount();
+  });
+
+  it('reports the maximum frequency across records and alleles, as scoring does', async () => {
+    const data = createMockVariantResult('16-2138714-C-T');
+    data.annotationData[0].colocated_variants = [
+      { frequencies: { T: { gnomade: 0.0001, gnomadg: 0.002 } } },
+      { frequencies: { T: { gnomade: 0.0048 }, A: { gnomade: 0.0002 } } },
+    ];
+    queryVariant.mockResolvedValueOnce({ data });
+    const wrapper = mountWithPlugins(VariantCard, {
+      props: { variantInput: '16-2138714-C-T' },
+      global: { provide: { retryState: createMockRetryState() } },
+    });
+    await flushPromises();
+    expect(wrapper.vm.frequencyExtracted).toEqual({
+      gnomade: 0.0048,
+      gnomadg: 0.002,
+    });
+    wrapper.unmount();
+  });
+
+  it('keeps small frequencies legible instead of rounding them to 0.00', async () => {
+    const data = createMockVariantResult('16-2138714-C-T');
+    data.annotationData[0].colocated_variants = [
+      { frequencies: { T: { gnomade: 0.0004, gnomadg: 0.0011 } } },
+    ];
+    queryVariant.mockResolvedValueOnce({ data });
+    const wrapper = mountWithPlugins(VariantCard, {
+      props: { variantInput: '16-2138714-C-T' },
+      global: { provide: { retryState: createMockRetryState() } },
+    });
+    await flushPromises();
+    const text = wrapper.text();
+    expect(text).toContain('0.0011');
+    expect(text).toMatch(/4\.00e-4/);
+    expect(text).not.toContain('0.00 ');
+    wrapper.unmount();
+  });
+
+  it('says when the scoring default CADD was substituted', async () => {
+    const data = createMockVariantResult('16-2138714-C-T');
+    delete data.annotationData[0].transcript_consequences[0].cadd_phred;
+    queryVariant.mockResolvedValueOnce({ data });
+    const wrapper = mountWithPlugins(VariantCard, {
+      props: { variantInput: '16-2138714-C-T' },
+      global: { provide: { retryState: createMockRetryState() } },
+    });
+    await flushPromises();
+    expect(wrapper.text()).toMatch(/default CADD/i);
+    expect(wrapper.text()).toContain('7.226');
+    expect(
+      wrapper.emitted('variant-score-updated').at(-1)[0].caddDefaultUsed,
+    ).toBe(true);
+    wrapper.unmount();
+  });
+
+  it('does not claim a default CADD when VEP returned one', async () => {
+    queryVariant.mockResolvedValueOnce({
+      data: createMockVariantResult('16-2138714-C-T'),
+    });
+    const wrapper = mountWithPlugins(VariantCard, {
+      props: { variantInput: '16-2138714-C-T' },
+      global: { provide: { retryState: createMockRetryState() } },
+    });
+    await flushPromises();
+    expect(wrapper.text()).not.toMatch(/default CADD/i);
+    expect(
+      wrapper.emitted('variant-score-updated').at(-1)[0].caddDefaultUsed,
+    ).toBe(false);
+    wrapper.unmount();
+  });
+
+  describe('transcript selection menu', () => {
+    const openTranscriptMenu = async (wrapper) => {
+      const select = wrapper.findComponent({ name: 'VSelect' });
+      select.vm.menu = true;
+      await flushPromises();
+      return document.body;
+    };
+
+    const mountWithTranscripts = async () => {
+      const data = createMockVariantResult('16-2138714-C-T');
+      data.annotationData[0].transcript_consequences = [
+        {
+          transcript_id: 'ENST00000262304',
+          gene_symbol: 'PKD1',
+          impact: 'HIGH',
+          mane: 'MANE_Select',
+          cadd_phred: 35,
+        },
+        {
+          transcript_id: 'ENST00000423118',
+          gene_symbol: 'PKD1',
+          impact: 'MODIFIER',
+          cadd_phred: 1.2,
+        },
+      ];
+      queryVariant.mockResolvedValueOnce({ data });
+      const wrapper = mountWithPlugins(VariantCard, {
+        props: { variantInput: '16-2138714-C-T' },
+        global: { provide: { retryState: createMockRetryState() } },
+      });
+      await flushPromises();
+      return wrapper;
+    };
+
+    it('renders the MANE icon and impact chips in the transcript menu', async () => {
+      const wrapper = await mountWithTranscripts();
+      const body = await openTranscriptMenu(wrapper);
+      expect(body.querySelectorAll('.mdi-check-decagram').length).toBe(1);
+      const chips = [...body.querySelectorAll('.v-chip')].map((chip) =>
+        chip.textContent.trim(),
+      );
+      expect(chips).toContain('HIGH');
+      expect(chips).toContain('MODIFIER');
+      wrapper.unmount();
+      document.body.innerHTML = '';
+    });
+
+    it('keeps the transcript name selectable and the Ensembl link separate', async () => {
+      const wrapper = await mountWithTranscripts();
+      const body = await openTranscriptMenu(wrapper);
+      const items = [...body.querySelectorAll('.v-list-item')];
+      expect(items.length).toBeGreaterThan(0);
+      for (const item of items) {
+        const title = item.querySelector('.v-list-item-title');
+        expect(title.querySelector('a')).toBeNull();
+      }
+      const links = [...body.querySelectorAll('a')].map((link) =>
+        link.getAttribute('href'),
+      );
+      expect(links.some((href) => href?.includes('Transcript/Summary'))).toBe(
+        true,
+      );
+      wrapper.unmount();
+      document.body.innerHTML = '';
+    });
+  });
+
+  it('emits the HGNC id of the prioritized gene, not the first nearby gene', async () => {
+    const data = createMockVariantResult('16-2138714-C-T');
+    data.annotationData[0].hgnc_id = ['HGNC:12363', 'HGNC:9008'];
+    data.annotationData[0].transcript_consequences = [
+      {
+        transcript_id: 'ENST_TSC2',
+        gene_symbol: 'TSC2',
+        hgnc_id: 'HGNC:12363',
+        impact: 'MODIFIER',
+      },
+      {
+        transcript_id: 'ENST00000262304',
+        gene_symbol: 'PKD1',
+        hgnc_id: 'HGNC:9008',
+        impact: 'HIGH',
+        mane: 'MANE_Select',
+      },
+    ];
+    queryVariant.mockResolvedValueOnce({ data });
+    const wrapper = mountWithPlugins(VariantCard, {
+      props: { variantInput: '16-2138714-C-T' },
+      global: { provide: { retryState: createMockRetryState() } },
+    });
+    await flushPromises();
+    const emitted = wrapper.emitted('variant-score-updated').at(-1)[0];
+    expect(emitted.prioritizedGeneSymbol).toBe('PKD1');
+    expect(emitted.prioritizedHgncId).toBe('HGNC:9008');
+    wrapper.unmount();
+  });
 });

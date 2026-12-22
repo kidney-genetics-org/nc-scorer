@@ -22,13 +22,25 @@
         </p>
         <p class="text-caption mb-4">
           Format:
-          <code>Variant &lt;TAB&gt; Inheritance &lt;TAB&gt; Segregation</code>
+          <code
+            >Variant &lt;TAB&gt; Inheritance &lt;TAB&gt; Segregation
+            p-value</code
+          >
           <br />
-          Omitted inheritance defaults to 'Unknown'; omitted segregation is
-          treated as missing.
+          Inheritance accepts {{ inheritanceLabelList }} (case-insensitive; "de
+          novo" is accepted for Denovo). An unrecognised label fails the row.
+          Omitted inheritance defaults to 'Unknown'. Compound heterozygous
+          patterns need two variants, so use the single-variant assessment for
+          those cases.
           <br />
-          <strong>Note:</strong> Omitting segregation data for inheritance
-          patterns that expect it reduces the inheritance component by 20%.
+          The third column is a segregation p-value between 0 and 1, where
+          <strong>lower means stronger evidence</strong> (p ≤ 0.001 earns the
+          maximum credit, p = 1 adds none).
+          <br />
+          <strong>Note:</strong> Omitting the p-value for inheritance patterns
+          that expect it reduces the inheritance component by 20%. A value
+          supplied for {{ noSegregationPatternList }} is ignored, because those
+          patterns carry no segregation evidence.
         </p>
         <v-textarea
           v-model="variantsInput"
@@ -84,7 +96,7 @@
 
         <p v-if="processingStatus" class="progress-label" role="status">
           {{ processingStatus }} {{ completedCount }} of
-          {{ inputCount }} completed.
+          {{ runRowCount }} completed.
         </p>
         <v-progress-linear
           v-if="isLoading"
@@ -137,7 +149,7 @@
           <p role="status" class="results-summary">
             <template v-if="isLoading">
               Processing variants · {{ completedCount }} of
-              {{ inputCount }} finished
+              {{ runRowCount }} finished
             </template>
             <template v-else>
               {{ successfulCount }} scored · {{ unavailableCount }} unavailable
@@ -299,6 +311,14 @@
             </span>
             <span v-else class="text-medium-emphasis">—</span>
           </template>
+          <template #[`item.segregation`]="{ item }">
+            <span v-if="item.segregation !== null" class="score-value">
+              {{ item.segregation }}
+            </span>
+            <span v-else class="text-medium-emphasis" title="Not provided">
+              —
+            </span>
+          </template>
           <template #[`item.error`]="{ item }">
             <span
               v-if="item.status === 'cancelled'"
@@ -313,6 +333,9 @@
             >
               In progress...
             </span>
+            <p v-if="item.notice" class="row-error text-medium-emphasis">
+              {{ item.notice }}
+            </p>
           </template>
         </v-data-table>
       </v-card-text>
@@ -333,14 +356,100 @@ import {
   calculateInheritanceScore,
   calculateNCS,
   parseUnitScore,
+  resolveScoreTier,
 } from '@/utils/scoringUtils.js';
 import { normalizeVariant, validateVariant } from '@/utils/validationUtils.js';
+import {
+  baseScores,
+  noSegregationPatterns,
+  requiresSecondVariant,
+} from '@/config/inheritanceConfig.js';
 
 const hasTranscriptVersion = (variant) => /^[A-Z]{2}_\d+\.\d+:/i.test(variant);
 const stripTranscriptVersion = (variant) =>
   variant.replace(/(\.[0-9]+)(:)/, '$2');
 
+/** Canonical inheritance labels, in documented order. */
+const INHERITANCE_LABELS = Object.keys(baseScores);
+
+/**
+ * Labels batch scoring can actually score. Compound heterozygous patterns are
+ * recognised - so they get their own explanation rather than "unrecognised" -
+ * but they need two variants, which batch input cannot express.
+ */
+const SCORABLE_INHERITANCE_LABELS = INHERITANCE_LABELS.filter(
+  (label) => !requiresSecondVariant.includes(label),
+);
+
+/** Collapse case, hyphens, underscores and repeated whitespace for matching. */
+const inheritanceLookupKey = (label) =>
+  String(label)
+    .toLowerCase()
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/**
+ * Map of accepted spellings to their canonical inheritance key. Built from the
+ * documented labels so a configuration change cannot leave this list stale.
+ */
+const INHERITANCE_ALIASES = new Map(
+  INHERITANCE_LABELS.map((label) => [inheritanceLookupKey(label), label]),
+);
+// Obvious spellings of the canonical "Denovo" key.
+for (const alias of ['de novo', 'denovo']) {
+  INHERITANCE_ALIASES.set(inheritanceLookupKey(alias), 'Denovo');
+}
+
+/**
+ * Resolve user-supplied inheritance text to a canonical key.
+ *
+ * @param {string} text - Raw inheritance text from the input line.
+ * @returns {{ inheritance: string|null, error: string }} Canonical key, or an
+ *   actionable error naming every accepted label when the text is unrecognised.
+ */
+function resolveInheritance(text) {
+  const raw = (text || '').trim();
+  if (!raw) return { inheritance: 'Unknown', error: '' };
+  const canonical = INHERITANCE_ALIASES.get(inheritanceLookupKey(raw));
+  if (!canonical) {
+    return {
+      inheritance: null,
+      error: `Unrecognised inheritance pattern "${raw}". Use one of: ${SCORABLE_INHERITANCE_LABELS.join(', ')} (case-insensitive; "de novo" is accepted for Denovo), or leave the column empty for Unknown.`,
+    };
+  }
+  return { inheritance: canonical, error: '' };
+}
+
+/** Human-readable label lists for the input instructions. */
+const inheritanceLabelList = SCORABLE_INHERITANCE_LABELS.join(', ');
+const noSegregationPatternList = noSegregationPatterns.join(', ');
+
 const MAX_VARIANTS = 200;
+/** Requests run in parallel against the annotation and gene services. */
+const CONCURRENCY_LIMIT = 5;
+
+/**
+ * Run an async worker over items with a bounded number of requests in flight.
+ *
+ * @param {Array} items - Work items, processed in order as workers free up.
+ * @param {Function} worker - Receives (item, index); must handle its own errors.
+ * @param {number} [limit=CONCURRENCY_LIMIT] - Maximum concurrent workers.
+ * @returns {Promise<void>} Resolves when every item has been processed.
+ */
+async function runWithConcurrency(items, worker, limit = CONCURRENCY_LIMIT) {
+  let next = 0;
+  const runners = Array.from(
+    { length: Math.min(limit, items.length) },
+    async () => {
+      while (next < items.length) {
+        const index = next++;
+        await worker(items[index], index);
+      }
+    },
+  );
+  await Promise.all(runners);
+}
 
 // Component State
 const variantsInput = ref('');
@@ -351,6 +460,12 @@ const progress = ref(0);
 const batchResults = ref([]);
 const tableSearch = ref('');
 const processingStatus = ref('');
+// Rows in the run that produced the current results. The textarea can be
+// edited after a run, so progress must not divide by the live input count.
+const runRowCount = ref(0);
+// Assembly the current results were produced with; the selector can be changed
+// after a run.
+const runAssembly = ref('');
 const inputCount = computed(
   () => variantsInput.value.split('\n').filter((line) => line.trim()).length,
 );
@@ -394,7 +509,9 @@ const tableHeaders = [
   { title: 'Gene Score', key: 'geneScore' },
   { title: 'Variant Score', key: 'variantScore' },
   { title: 'Inheritance Score', key: 'inheritanceScore' },
-  { title: 'Error', key: 'error', sortable: false },
+  { title: 'Inheritance', key: 'inheritance' },
+  { title: 'Segregation', key: 'segregation' },
+  { title: 'Error / notes', key: 'error', sortable: false },
 ];
 
 const hasValidInput = computed(() => {
@@ -416,9 +533,13 @@ function prefillTextArea(variants) {
 
 function parseInputLine(line) {
   const parts = line.split('\t');
+  const { inheritance, error } = resolveInheritance(parts[1]);
   return {
     variant: parts[0]?.trim() || '',
-    inheritance: parts[1]?.trim() || 'Unknown',
+    // Unrecognised text keeps its raw form so the table and export show what
+    // was entered; the row fails instead of being scored as Unknown.
+    inheritance: inheritance ?? parts[1].trim(),
+    inheritanceError: error,
     segregation:
       parts[2] !== undefined && parts[2].trim() !== '' ? parts[2].trim() : null,
   };
@@ -484,10 +605,12 @@ async function processVariants() {
   // Preallocate rows in exact input order as reactive objects
   const rows = reactive(
     lines.map((line) => {
-      const { variant, inheritance, segregation } = parseInputLine(line);
+      const { variant, inheritance, inheritanceError, segregation } =
+        parseInputLine(line);
       return {
         variant,
         inheritance,
+        inheritanceError,
         segregation,
         normalizedVariant: null,
         variantScore: 'N/A',
@@ -495,7 +618,9 @@ async function processVariants() {
         geneScore: 'N/A',
         inheritanceScore: 'N/A',
         ncs: 'N/A',
+        segregationPenaltyApplied: false,
         error: '',
+        notice: '',
         status: 'pending',
       };
     }),
@@ -514,6 +639,27 @@ async function processVariants() {
       row.status = 'failed';
       continue;
     }
+    if (row.inheritanceError) {
+      row.error = row.inheritanceError;
+      row.status = 'failed';
+      continue;
+    }
+    if (requiresSecondVariant.includes(row.inheritance)) {
+      row.error = `Batch scoring assesses one variant per row, so "${row.inheritance}" cannot be scored here. Use the single-variant assessment for compound heterozygous cases.`;
+      row.status = 'failed';
+      continue;
+    }
+    row.segregationPenaltyApplied =
+      row.segregation === null &&
+      !noSegregationPatterns.includes(row.inheritance);
+    if (
+      row.segregation !== null &&
+      noSegregationPatterns.includes(row.inheritance)
+    ) {
+      // Accepted, but scoring ignores it: these patterns carry no segregation
+      // evidence, so the value must not look like it influenced the score.
+      row.notice = `Segregation p-value ignored: "${row.inheritance}" carries no segregation evidence.`;
+    }
     const normalized = normalizeVariant(row.variant);
     const validation = validateVariant(normalized);
     if (validation !== true) {
@@ -528,6 +674,8 @@ async function processVariants() {
 
   // Immediately bind results so input order and local validation errors are rendered reactively
   batchResults.value = rows;
+  runRowCount.value = rows.length;
+  runAssembly.value = selectedAssembly;
 
   const validRows = rows.filter((r) => r.normalizedVariant && !r.error);
 
@@ -636,7 +784,11 @@ async function processVariants() {
         batchError.response?.status === 400 ||
         /mismatch|unresolved|transcript|reference/i.test(batchError.message);
       if (isInputRejection && validRows.length > 1) {
-        for (const row of validRows) {
+        // Re-query rows through the same bounded pool the gene fetches use,
+        // and report progress as rows finish: one request at a time left the
+        // bar frozen at 25% for minutes on a large batch.
+        let finished = 0;
+        await runWithConcurrency(validRows, async (row) => {
           if (signal.aborted || run !== activeRun) return;
           try {
             const singleResult = await queryVariant(row.normalizedVariant, {
@@ -657,8 +809,16 @@ async function processVariants() {
                 ? srvErr
                 : singleErr.message || 'Annotation failed';
             row.status = 'failed';
+          } finally {
+            finished += 1;
+            if (run === activeRun && !signal.aborted) {
+              progress.value =
+                25 + Math.round((25 * finished) / validRows.length);
+              processingStatus.value = `Annotating variants individually: ${finished} of ${validRows.length}.`;
+            }
           }
-        }
+        });
+        if (signal.aborted || run !== activeRun) return;
       } else {
         throw batchError;
       }
@@ -745,6 +905,11 @@ async function processVariants() {
           const fbAnno = fbData?.annotationData?.[0] || fbData;
           row.error = '';
           assignAnnotationToRow(row, fbAnno);
+          if (!row.error) {
+            // The submitted transcript version could not be resolved, so a
+            // different version of that transcript was annotated; say so.
+            row.notice = `Scored as ${unversioned}: the submitted transcript version could not be resolved, so the current version of that transcript was annotated.`;
+          }
         } catch {
           // Keep original error if fallback also fails
         }
@@ -764,25 +929,18 @@ async function processVariants() {
       processingStatus.value = `Loading gene evidence for ${uniqueGenes.length} gene${uniqueGenes.length === 1 ? '' : 's'}.`;
       progress.value = 75;
 
-      const CONCURRENCY_LIMIT = 5;
-      for (let i = 0; i < uniqueGenes.length; i += CONCURRENCY_LIMIT) {
+      await runWithConcurrency(uniqueGenes, async (sym) => {
         if (signal.aborted || run !== activeRun) return;
-        const chunk = uniqueGenes.slice(i, i + CONCURRENCY_LIMIT);
-        await Promise.all(
-          chunk.map(async (sym) => {
-            if (!geneResults.has(sym)) {
-              try {
-                const res = await fetchGeneDetails(sym, { skipCache: true });
-                geneResults.set(sym, res);
-              } catch (err) {
-                geneResults.set(sym, {
-                  error: err.message || 'Failed to fetch gene details',
-                });
-              }
-            }
-          }),
-        );
-      }
+        if (geneResults.has(sym)) return;
+        try {
+          const res = await fetchGeneDetails(sym, { skipCache: true });
+          geneResults.set(sym, res);
+        } catch (err) {
+          geneResults.set(sym, {
+            error: err.message || 'Failed to fetch gene details',
+          });
+        }
+      });
       if (signal.aborted || run !== activeRun) return;
     }
 
@@ -851,14 +1009,36 @@ function downloadResults(format) {
     errorMsg.value = 'Unsupported export format. Use CSV, TSV, or JSON.';
     return;
   }
-  const headers = tableHeaders.map((h) => h.title);
+  // Exports carry the run's context: without the assembly a GRCh37 file is
+  // indistinguishable from a GRCh38 one.
+  const headers = [
+    'Variant',
+    'Genome Assembly',
+    'Gene',
+    'NCS',
+    'Tier',
+    'Gene Score',
+    'Variant Score',
+    'Inheritance Score',
+    'Inheritance',
+    'Segregation p-value',
+    'Missing segregation penalty',
+    'Notes',
+    'Error',
+  ];
   const data = batchResults.value.map((row) => [
     row.variant,
+    runAssembly.value,
     row.geneSymbol,
     row.ncs,
+    scoreTierLabel(row.ncs),
     row.geneScore,
     row.variantScore,
     row.inheritanceScore,
+    row.inheritance,
+    row.segregation,
+    row.segregationPenaltyApplied ? 'Yes' : 'No',
+    row.notice,
     row.error,
   ]);
 
@@ -890,6 +1070,8 @@ function clearResults() {
   activeAbortController = null;
   isLoading.value = false;
   batchResults.value = [];
+  runRowCount.value = 0;
+  runAssembly.value = '';
   progress.value = 0;
   errorMsg.value = '';
   processingStatus.value = '';
@@ -907,6 +1089,18 @@ function cancelProcessing() {
       row.status = 'cancelled';
     }
   }
+}
+
+/**
+ * Tier label for an exported NCS cell, derived from the displayed value so the
+ * label can never disagree with the score beside it.
+ *
+ * @param {string|number} ncs - The row's NCS value, or 'N/A'.
+ * @returns {string} The tier label, or 'N/A'.
+ */
+function scoreTierLabel(ncs) {
+  const numeric = Number(ncs);
+  return Number.isFinite(numeric) ? resolveScoreTier(numeric).label : 'N/A';
 }
 
 function formatScore(score) {

@@ -1,22 +1,24 @@
 // src/config/variantFrequencyConfig.js
 
-export const variantFrequencyConfigVersion = '0.1.0';
+export const variantFrequencyConfigVersion = '0.2.0';
 
 export const variantFrequencyConfig = {
   gnomade: {
-    label: 'gnomade',
-    format: 'number',
-    description: 'gnomade frequency',
-    round: 2, // Standardized to 2 decimal places
+    label: 'gnomAD exomes',
+    // Values arrive pre-formatted by formatFrequencyValue: two decimal places
+    // displayed every rare allele as "0.00".
+    format: 'text',
+    description:
+      'Maximum gnomAD exomes allele frequency across co-located records',
     visibility: true,
     style: 'chip',
     font: 'bold',
   },
   gnomadg: {
-    label: 'gnomadg',
-    format: 'number',
-    description: 'gnomadg frequency',
-    round: 2, // Standardized to 2 decimal places
+    label: 'gnomAD genomes',
+    format: 'text',
+    description:
+      'Maximum gnomAD genomes allele frequency across co-located records',
     visibility: true,
     style: 'chip',
     font: 'bold',

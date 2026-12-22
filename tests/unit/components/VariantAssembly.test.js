@@ -8,7 +8,7 @@ vi.mock('@/api/variantApi', () => ({ queryVariant: vi.fn() }));
 it('uses the annotation assembly for genomic summary and UCSC links', async () => {
   vi.mocked(queryVariant).mockResolvedValue({
     data: {
-      variantKey: '12-88101183-A-G',
+      variantKey: '12-88101183-T-C',
       annotationData: [
         {
           assembly_name: 'GRCh37',
@@ -22,7 +22,7 @@ it('uses the annotation assembly for genomic summary and UCSC links', async () =
     },
   });
   const wrapper = mountWithPlugins(VariantCard, {
-    props: { variantInput: '12-88101183-A-G', assembly: 'GRCh37' },
+    props: { variantInput: '12-88101183-T-C', assembly: 'GRCh37' },
   });
   await flushPromises();
   expect(wrapper.text()).toContain('GRCh37');

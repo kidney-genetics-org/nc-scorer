@@ -12,14 +12,14 @@
  */
 export const normalizeVariant = (value) => {
   if (!value) return value;
-  
+
   // Clean up any leading/trailing whitespace
   let normalized = value.trim();
-  
+
   // Check if it's a VCF format (supporting multiple delimiter styles and optional chr prefix)
   const vcfRegex = /^(chr)?(\d+|[XYM])([-:\s])(\d+)\3([ACGT]+)\3([ACGT]+)$/i;
   const vcfMatch = normalized.match(vcfRegex);
-  
+
   if (vcfMatch) {
     // Extract components and standardize to hyphen format
     // Remove 'chr' prefix if present
@@ -27,18 +27,18 @@ export const normalizeVariant = (value) => {
     const pos = vcfMatch[4];
     const ref = vcfMatch[5];
     const alt = vcfMatch[6];
-    
+
     // Construct standardized hyphen-separated format
     return `${chrom}-${pos}-${ref}-${alt}`;
   }
-  
+
   // If it's a transcript-based format (HGVS), just remove all whitespace
-  const hgvsRegex = /^([A-Z]+_\d+(\.\d+)?|ENST\d+)(:|\.)([cgnmpr])\./i;
+  const hgvsRegex = /^([A-Z]+_\d+(\.\d+)?|ENST\d+(\.\d+)?)(:|\.)([cgnmpr])\./i;
   if (hgvsRegex.test(normalized)) {
     // Remove all whitespace from HGVS notation
     return normalized.replace(/\s+/g, '');
   }
-  
+
   // If it doesn't match any known format, return as is
   return normalized;
 };
@@ -55,40 +55,43 @@ export const validateVariant = (value) => {
   // VCF format validation (Supporting multiple delimiter styles and optional chr prefix)
   // Format: [chr]1[-: ]55051215[-: ][ACGT][-: ][ACGT]+
   const vcfRegex = /^(chr)?(\d+|[XYM])([-:\s])(\d+)\3([ACGT]+)\3([ACGT]+)$/i;
-  
+
   // HGVS format validation (basic structure check)
-  // Format: NM_\d+\.\d+:c\.\d+[ACGT]>[ACGT] or similar transcript-based patterns
-  const hgvsRegex = /^([A-Z]+_\d+(\.\d+)?|ENST\d+)(:|\.)(c|g|p|m|n|r)\.[^:]+$/i;
-  
+  // Format: NM_\d+\.\d+:c\.\d+[ACGT]>[ACGT] or similar transcript-based patterns.
+  // Ensembl transcripts may carry a version (ENST00000262304.9): variant-linker
+  // resolves that form and the app exports it.
+  const hgvsRegex =
+    /^([A-Z]+_\d+(\.\d+)?|ENST\d+(\.\d+)?)(:|\.)(c|g|p|m|n|r)\.[^:]+$/i;
+
   if (vcfRegex.test(value) || hgvsRegex.test(value)) {
     return true;
   }
-  
+
   return 'Please enter a valid variant in VCF format (e.g., 1-55051215-G-GA, chr1:55051215:G:GA) or HGVS format (e.g., NM_001009944.3:c.11935C>T)';
 };
 
 /**
- * Validate a segregation probability value
- * @param {string|number} value - The segregation probability to validate
+ * Validate a segregation p-value
+ * @param {string|number} value - The segregation p-value to validate
  * @returns {boolean|string} - True if valid, error message string if invalid
  */
 export const validateSegregation = (value) => {
   // Allow empty value (validation for required is handled separately)
   if (value === '' || value === null || value === undefined) return true;
-  
+
   // Convert to number for validation
   const numValue = Number(value);
-  
+
   // Check if it's a valid number
   if (isNaN(numValue)) {
-    return 'Segregation must be a number';
+    return 'Segregation p-value must be a number';
   }
-  
+
   // Check range (0 to 1 inclusive)
   if (numValue < 0 || numValue > 1) {
-    return 'Segregation must be between 0 and 1';
+    return 'Segregation p-value must be between 0 and 1';
   }
-  
+
   return true;
 };
 
@@ -98,5 +101,8 @@ export const validateSegregation = (value) => {
  * @returns {boolean|string} - True if valid, error message if invalid
  */
 export const required = (value) => {
-  return (value !== null && value !== undefined && value !== '') || 'This field is required';
+  return (
+    (value !== null && value !== undefined && value !== '') ||
+    'This field is required'
+  );
 };
