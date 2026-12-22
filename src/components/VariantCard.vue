@@ -602,7 +602,12 @@ export default {
 
     // Helper function to extract annotation summary including genomic position
     const getAnnotationSummary = (apiResult) => {
-      logService.debug('getAnnotationSummary input:', apiResult);
+      // Identifiers and counts only: this runs inside a computed, and the
+      // full annotation is ~95 kB, which the log service deep-clones.
+      logService.debug('getAnnotationSummary input:', {
+        annotationCount: apiResult?.annotationData?.length ?? 0,
+        variantKey: apiResult?.variantKey ?? null,
+      });
 
       const summary = {
         most_severe_consequence: 'N/A',
@@ -623,8 +628,9 @@ export default {
         const topLevel = apiResult; // Also check top-level response data
 
         logService.debug('Processing annotation:', {
-          anno_data: anno,
-          top_level: topLevel,
+          most_severe_consequence: anno?.most_severe_consequence ?? null,
+          transcript_count: anno?.transcript_consequences?.length ?? 0,
+          colocated_count: anno?.colocated_variants?.length ?? 0,
           has_variant_key: !!topLevel.variantKey,
           has_region: !!(topLevel.seq_region_name && topLevel.start),
         });
