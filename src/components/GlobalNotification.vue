@@ -8,11 +8,7 @@
   >
     {{ notification.message }}
     <template v-slot:actions v-if="notification.closeButton">
-      <v-btn
-        variant="text"
-        icon="mdi-close"
-        @click="closeNotification"
-      ></v-btn>
+      <v-btn variant="text" icon="mdi-close" @click="closeNotification"></v-btn>
     </template>
   </v-snackbar>
 </template>
@@ -27,9 +23,9 @@ export default {
 
     return {
       notification: uiStore.notification,
-      closeNotification: uiStore.closeNotification
+      closeNotification: uiStore.closeNotification,
     };
-  }
+  },
 };
 </script>
 

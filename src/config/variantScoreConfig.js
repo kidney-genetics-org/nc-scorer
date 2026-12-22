@@ -6,7 +6,8 @@ export const variantScoreConfig = {
   nephro_variant_score: {
     label: 'Nephro Variant Score',
     format: 'number',
-    description: 'The nephro candidate variant score based on missing gnomAD data',
+    description:
+      'The nephro candidate variant score based on missing gnomAD data',
     round: 2, // Standardized to 2 decimal places
     visibility: true,
     style: 'chip',

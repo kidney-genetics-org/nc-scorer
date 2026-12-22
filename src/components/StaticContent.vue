@@ -6,7 +6,11 @@
     <v-row>
       <v-col v-for="section in config.sections" :key="section.header" cols="12">
         <v-card>
-          <v-img v-if="section.image" :src="section.image" class="section-image"></v-img>
+          <v-img
+            v-if="section.image"
+            :src="section.image"
+            class="section-image"
+          ></v-img>
           <v-card-title>{{ section.header }}</v-card-title>
           <v-card-text>
             <!-- Use a div instead of directly on the component -->
@@ -14,9 +18,13 @@
           </v-card-text>
           <!-- Only display the card actions if there are links -->
           <v-card-actions v-if="section.links && section.links.length > 0">
-            <v-btn v-for="link in section.links" :key="link.title" :to="link.url" text>{{
-              link.title
-            }}</v-btn>
+            <v-btn
+              v-for="link in section.links"
+              :key="link.title"
+              :to="link.url"
+              text
+              >{{ link.title }}</v-btn
+            >
           </v-card-actions>
         </v-card>
       </v-col>

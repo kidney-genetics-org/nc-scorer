@@ -24,9 +24,14 @@ export function prioritizeGeneSymbol(variantAnnotation) {
   };
 
   // First try to find MANE Select transcripts
-  const maneSelectTranscripts = variantAnnotation.transcript_consequences.filter(
-    (tc) => tc.mane && (typeof tc.mane === 'string' ? tc.mane.includes('MANE') : Boolean(tc.mane))
-  );
+  const maneSelectTranscripts =
+    variantAnnotation.transcript_consequences.filter(
+      (tc) =>
+        tc.mane &&
+        (typeof tc.mane === 'string'
+          ? tc.mane.includes('MANE')
+          : Boolean(tc.mane)),
+    );
 
   // If we have MANE Select transcripts, prioritize by impact
   if (maneSelectTranscripts.length > 0) {
@@ -37,12 +42,16 @@ export function prioritizeGeneSymbol(variantAnnotation) {
   }
 
   // If no MANE Select, prioritize all transcripts by impact
-  const sortedTranscripts = [...variantAnnotation.transcript_consequences].sort((a, b) => {
-    return (impactPriority[b.impact] || 0) - (impactPriority[a.impact] || 0);
-  });
+  const sortedTranscripts = [...variantAnnotation.transcript_consequences].sort(
+    (a, b) => {
+      return (impactPriority[b.impact] || 0) - (impactPriority[a.impact] || 0);
+    },
+  );
 
   // Return the gene symbol with highest impact or first one as fallback
-  return sortedTranscripts.length > 0 ? sortedTranscripts[0].gene_symbol || '' : '';
+  return sortedTranscripts.length > 0
+    ? sortedTranscripts[0].gene_symbol || ''
+    : '';
 }
 
 /**

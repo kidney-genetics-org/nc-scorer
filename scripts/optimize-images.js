@@ -29,14 +29,17 @@ async function optimizePng() {
       .resize(targetWidth, targetHeight)
       .png({ quality: 80, compressionLevel: 9 })
       .toFile(outputPng96Path);
-    
+
     console.log(`✅ Optimized PNG created: ${outputPng96Path}`);
-    
+
     // Log size reduction
     const originalSize = fs.statSync(sourceImagePath).size;
     const optimizedSize = fs.statSync(outputPng96Path).size;
-    const reduction = (((originalSize - optimizedSize) / originalSize) * 100).toFixed(2);
-    
+    const reduction = (
+      ((originalSize - optimizedSize) / originalSize) *
+      100
+    ).toFixed(2);
+
     console.log(`Original size: ${(originalSize / 1024).toFixed(2)} KB`);
     console.log(`Optimized size: ${(optimizedSize / 1024).toFixed(2)} KB`);
     console.log(`Size reduction: ${reduction}%`);
@@ -52,14 +55,17 @@ async function createWebp() {
       .resize(targetWidth, targetHeight)
       .webp({ quality: 85 })
       .toFile(outputWebpPath);
-    
+
     console.log(`✅ WebP version created: ${outputWebpPath}`);
-    
+
     // Log size reduction from original
     const originalSize = fs.statSync(sourceImagePath).size;
     const webpSize = fs.statSync(outputWebpPath).size;
-    const reduction = (((originalSize - webpSize) / originalSize) * 100).toFixed(2);
-    
+    const reduction = (
+      ((originalSize - webpSize) / originalSize) *
+      100
+    ).toFixed(2);
+
     console.log(`Original size: ${(originalSize / 1024).toFixed(2)} KB`);
     console.log(`WebP size: ${(webpSize / 1024).toFixed(2)} KB`);
     console.log(`Size reduction: ${reduction}%`);

@@ -1,5 +1,5 @@
 <script setup>
-import StaticContent from '@/components/StaticContent.vue'
+import StaticContent from '@/components/StaticContent.vue';
 
 const config = {
   title: 'About NC-Scorer',
@@ -10,7 +10,7 @@ const config = {
         <p>NC-Scorer is a specialized web application developed by the Halbritter Lab for scoring genetic variants 
         in nephrology candidate genes. It combines multiple scoring criteria to evaluate the potential impact 
         of genetic variations on kidney function.</p>
-      `
+      `,
     },
     {
       header: 'Development Team',
@@ -18,7 +18,7 @@ const config = {
         <p>This tool is developed and maintained by the Halbritter Lab team, specializing in 
         genetic research related to kidney diseases. Our work focuses on identifying and 
         evaluating genetic variants that may contribute to kidney disorders.</p>
-      `
+      `,
     },
     {
       header: 'Purpose',
@@ -30,10 +30,10 @@ const config = {
           <li>Evaluating inheritance patterns</li>
           <li>Providing a combined assessment for clinical interpretation</li>
         </ul>
-      `
-    }
-  ]
-}
+      `,
+    },
+  ],
+};
 </script>
 
 <template>

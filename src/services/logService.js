@@ -9,7 +9,7 @@ export const LogLevel = {
   INFO: 1,
   WARN: 2,
   ERROR: 3,
-  names: ['DEBUG', 'INFO', 'WARN', 'ERROR']
+  names: ['DEBUG', 'INFO', 'WARN', 'ERROR'],
 };
 
 // Maximum number of log entries to keep in memory to prevent excessive memory usage
@@ -24,7 +24,9 @@ let isLogging = false;
 // Full annotation payloads are logged at DEBUG. Until the user opts in through
 // the log viewer, a production session keeps them out of memory and out of any
 // downloaded log file.
-const DEFAULT_LOG_LEVEL = import.meta.env?.PROD ? LogLevel.INFO : LogLevel.DEBUG;
+const DEFAULT_LOG_LEVEL = import.meta.env?.PROD
+  ? LogLevel.INFO
+  : LogLevel.DEBUG;
 
 // Log state is deliberately NOT reactive. `logService.debug()` is called from
 // inside computed properties, and a reactive read or write there would make
@@ -32,7 +34,7 @@ const DEFAULT_LOG_LEVEL = import.meta.env?.PROD ? LogLevel.INFO : LogLevel.DEBUG
 // would re-run the caller and re-log its payload.
 const state = {
   logEntries: [],
-  currentLogLevel: DEFAULT_LOG_LEVEL
+  currentLogLevel: DEFAULT_LOG_LEVEL,
 };
 
 // Explicit change counter for the log viewer, which cannot observe the plain
@@ -63,7 +65,10 @@ function syncLogLevelFromSettings() {
   const stop = watchEffect(() => {
     try {
       const saved = useSettingsStore().logLevel;
-      if (LogLevel.names.includes(saved) && LogLevel[saved] !== state.currentLogLevel) {
+      if (
+        LogLevel.names.includes(saved) &&
+        LogLevel[saved] !== state.currentLogLevel
+      ) {
         state.currentLogLevel = LogLevel[saved];
         // The viewer caches the level against the version counter.
         bumpVersion();
@@ -84,7 +89,7 @@ function addLogEntry(level, ...args) {
   // Prevent recursive logging
   if (isLogging) return;
   isLogging = true;
-  
+
   try {
     syncLogLevelFromSettings();
 
@@ -93,12 +98,12 @@ function addLogEntry(level, ...args) {
       isLogging = false;
       return;
     }
-    
+
     // Format the log entry
     const levelName = LogLevel.names[level];
     let displayMessage = '';
     let rawData = null;
-    
+
     // Process args to extract message and data
     if (args.length > 0) {
       if (typeof args[0] === 'string') {
@@ -106,49 +111,63 @@ function addLogEntry(level, ...args) {
         if (args.length > 1) {
           // Use a safer approach than structuredClone to avoid errors with circular references
           try {
-            rawData = args.length === 2 ? markRaw(safeClone(args[1])) : markRaw(safeClone(args.slice(1)));
+            rawData =
+              args.length === 2
+                ? markRaw(safeClone(args[1]))
+                : markRaw(safeClone(args.slice(1)));
           } catch (err) {
             console.error('Failed to clone log data:', err);
-            rawData = args.length === 2 ? '[Uncloneable data]' : '[Uncloneable data array]';
+            rawData =
+              args.length === 2
+                ? '[Uncloneable data]'
+                : '[Uncloneable data array]';
           }
         }
       } else {
         displayMessage = '[Object data]';
         // Use a safer approach than structuredClone to avoid errors with circular references
         try {
-          rawData = args.length === 1 ? markRaw(safeClone(args[0])) : markRaw(safeClone(args));
+          rawData =
+            args.length === 1
+              ? markRaw(safeClone(args[0]))
+              : markRaw(safeClone(args));
         } catch (err) {
           console.error('Failed to clone log data:', err);
           rawData = '[Uncloneable data]';
         }
       }
     }
-    
+
     // Create the log entry with markRaw to avoid reactivity
     const entry = markRaw({
       timestamp: new Date().toISOString(),
       level: levelName,
       displayMessage,
-      rawData
+      rawData,
     });
-    
+
     // Add to state and trim if necessary
     state.logEntries.push(entry);
     bumpVersion();
-    
+
     // Only output to console if console echo is enabled
     if (CONSOLE_ECHO_ENABLED) {
-      const consoleMethod = level === LogLevel.DEBUG ? 'debug' : 
-                          level === LogLevel.INFO ? 'info' : 
-                          level === LogLevel.WARN ? 'warn' : 'error';
-      
+      const consoleMethod =
+        level === LogLevel.DEBUG
+          ? 'debug'
+          : level === LogLevel.INFO
+            ? 'info'
+            : level === LogLevel.WARN
+              ? 'warn'
+              : 'error';
+
       if (rawData) {
         console[consoleMethod](displayMessage, rawData);
       } else {
         console[consoleMethod](displayMessage);
       }
     }
-    
+
     // Enforce maximum log entries
     while (state.logEntries.length > MAX_LOG_ENTRIES) {
       state.logEntries.shift();
@@ -178,7 +197,10 @@ function setLevel(level) {
       settingsStore.setLogLevel(LogLevel.names[level]);
     } catch (e) {
       // If store is not available, log the issue but continue
-      console.warn('Settings store not available for log level persistence:', e);
+      console.warn(
+        'Settings store not available for log level persistence:',
+        e,
+      );
     }
     addLogEntry(LogLevel.INFO, `Log level changed to ${LogLevel.names[level]}`);
   }
@@ -201,7 +223,10 @@ function clear() {
 function setConsoleEcho(enabled) {
   CONSOLE_ECHO_ENABLED = !!enabled;
   bumpVersion();
-  addLogEntry(LogLevel.INFO, `Console echo ${CONSOLE_ECHO_ENABLED ? 'enabled' : 'disabled'}`);
+  addLogEntry(
+    LogLevel.INFO,
+    `Console echo ${CONSOLE_ECHO_ENABLED ? 'enabled' : 'disabled'}`,
+  );
 }
 
 /**
@@ -213,49 +238,52 @@ function safeClone(obj) {
   if (obj === null || typeof obj !== 'object') {
     return obj; // Return primitives as is
   }
-  
+
   try {
     // Try JSON serialization (fast but limited)
     return JSON.parse(JSON.stringify(obj));
   } catch {
     // Fallback to manual cloning for more complex objects
     const seen = new WeakMap();
-    
+
     function _clone(item) {
       // Handle primitives and null
       if (item === null || typeof item !== 'object') {
         return item;
       }
-      
+
       // Handle Date objects
       if (item instanceof Date) {
         return new Date(item);
       }
-      
+
       // Handle RegExp objects
       if (item instanceof RegExp) {
         return new RegExp(item.source, item.flags);
       }
-      
+
       // Handle Arrays
       if (Array.isArray(item)) {
-        return item.map(i => {
-          try { return _clone(i); }
-          catch { return '[Uncloneable]'; }
+        return item.map((i) => {
+          try {
+            return _clone(i);
+          } catch {
+            return '[Uncloneable]';
+          }
         });
       }
-      
+
       // Handle circular references
       if (seen.has(item)) {
         return '[Circular]';
       }
-      
+
       // Handle regular objects
       const result = {};
       seen.set(item, result);
-      
+
       // Recursively clone own properties
-      Object.keys(item).forEach(key => {
+      Object.keys(item).forEach((key) => {
         try {
           if (Object.prototype.hasOwnProperty.call(item, key)) {
             result[key] = _clone(item[key]);
@@ -264,10 +292,10 @@ function safeClone(obj) {
           result[key] = '[Uncloneable]';
         }
       });
-      
+
       return result;
     }
-    
+
     return _clone(obj);
   }
 }
@@ -291,12 +319,12 @@ export const logService = {
   info: (...args) => safeLog(() => addLogEntry(LogLevel.INFO, ...args)),
   warn: (...args) => safeLog(() => addLogEntry(LogLevel.WARN, ...args)),
   error: (...args) => safeLog(() => addLogEntry(LogLevel.ERROR, ...args)),
-  
+
   // Management methods
   setLevel,
   clear,
   setConsoleEcho,
-  
+
   // Readonly properties via computed, driven by the explicit version counter
   // rather than by reactive log state
   version: computed(() => version.value),
@@ -312,7 +340,7 @@ export const logService = {
   consoleEcho: computed(() => {
     version.value;
     return CONSOLE_ECHO_ENABLED;
-  })
+  }),
 };
 
 export default logService;

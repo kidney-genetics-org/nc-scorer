@@ -23,7 +23,10 @@
           class="range-section"
           :style="{ flex: range.max - range.min }"
         >
-          <div class="range-bar" :style="{ backgroundColor: range.color }"></div>
+          <div
+            class="range-bar"
+            :style="{ backgroundColor: range.color }"
+          ></div>
           <div class="range-label">
             <div class="range-name">{{ range.label }}</div>
             <div class="range-values">{{ range.min }}-{{ range.max }}</div>

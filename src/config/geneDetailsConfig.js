@@ -18,7 +18,8 @@ export const geneDetailsConfig = {
   ngs: {
     label: 'Nephro Candidate Gene Score',
     format: 'number',
-    description: 'Score indicating the likelihood that the gene is linked to kidney disease.',
+    description:
+      'Score indicating the likelihood that the gene is linked to kidney disease.',
     colorThresholds: {
       low: 0.2,
       medium: 0.5,
@@ -43,7 +44,8 @@ export const geneDetailsConfig = {
   geneSet: {
     label: 'Geneset',
     format: 'text',
-    description: 'The geneset to which this gene belongs to (e.g. training, testing or none).',
+    description:
+      'The geneset to which this gene belongs to (e.g. training, testing or none).',
     colorThresholds: {
       low: 'train',
       medium: 'test',
@@ -68,7 +70,8 @@ export const geneDetailsConfig = {
   meta: {
     label: 'Meta',
     format: 'object',
-    description: 'Meta information about the object, including the date and algorithm.',
+    description:
+      'Meta information about the object, including the date and algorithm.',
     visibility: false,
   },
 };

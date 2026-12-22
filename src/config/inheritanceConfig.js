@@ -33,7 +33,11 @@ export const scoringParameters = {
  * The segregation p-value input is hidden for these patterns, and any value
  * that still reaches scoring (batch input, saved links) is ignored.
  */
-export const noSegregationPatterns = ['Denovo', 'Unknown', 'Compound heterozygous (suspected)'];
+export const noSegregationPatterns = [
+  'Denovo',
+  'Unknown',
+  'Compound heterozygous (suspected)',
+];
 
 /**
  * List of inheritance patterns that require a second variant input

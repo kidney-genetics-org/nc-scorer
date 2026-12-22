@@ -18,7 +18,7 @@ jobs:
   # implicitly is not a gate -- commit 78ff6b5 failed CI on both Node versions
   # and v3.5.3 published 28 seconds later and deployed.
   verify:
-    name: Verify (lint, typecheck, test, build)
+    name: Verify (lint, format, typecheck, test, build)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -37,6 +37,9 @@ jobs:
 
       - name: Run ESLint
         run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
 
       - name: Run vue-tsc Typecheck
         run: npm run typecheck

@@ -12,27 +12,26 @@
 }
 
 /* Add visual distinction for back to app link */
-.VPNavBarMenu a[href="/nc-scorer/"] {
+.VPNavBarMenu a[href='/nc-scorer/'] {
   background-color: var(--vp-c-brand-soft);
   border-radius: 4px;
   padding: 0 12px;
 }
 
-.VPNavBarMenu a[href="/nc-scorer/"]:hover {
+.VPNavBarMenu a[href='/nc-scorer/']:hover {
   background-color: var(--vp-c-brand-light);
 }
 
 /* Match NC-Scorer app colors */
 :root {
   --vp-c-brand-1: #009688; /* Teal from Vuetify */
-  --vp-c-brand-2: #00796B;
-  --vp-c-brand-3: #004D40;
+  --vp-c-brand-2: #00796b;
+  --vp-c-brand-3: #004d40;
 }
 
 /* Dark mode brand colors */
 .dark {
-  --vp-c-brand-1: #26A69A;
+  --vp-c-brand-1: #26a69a;
   --vp-c-brand-2: #009688;
-  --vp-c-brand-3: #00796B;
+  --vp-c-brand-3: #00796b;
 }
-

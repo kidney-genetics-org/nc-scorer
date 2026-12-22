@@ -86,8 +86,9 @@
           :key="example.label"
           :to="example.to"
         >
-          <span>{{ example.label }}</span
-          ><span class="example-detail">{{ example.detail }}</span>
+          <span>{{ example.label }}</span><span class="example-detail">{{
+            example.detail
+          }}</span>
         </router-link>
       </div>
     </div>

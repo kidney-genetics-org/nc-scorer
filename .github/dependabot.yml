@@ -4,54 +4,54 @@
 version: 2
 updates:
   # npm dependencies (package.json + package-lock.json)
-  - package-ecosystem: "npm"
-    directory: "/"
+  - package-ecosystem: 'npm'
+    directory: '/'
     schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "Europe/Berlin"
+      interval: 'weekly'
+      day: 'monday'
+      time: '09:00'
+      timezone: 'Europe/Berlin'
     cooldown:
       default-days: 3
     open-pull-requests-limit: 10
     labels:
-      - "dependencies"
-      - "javascript"
+      - 'dependencies'
+      - 'javascript'
     commit-message:
-      prefix: "chore"
-      include: "scope"
+      prefix: 'chore'
+      include: 'scope'
     ignore:
       # vue-router 5 peer-requires vite >=7.3; repo is on vite 6
-      - dependency-name: "vue-router"
-        update-types: ["version-update:semver-major"]
+      - dependency-name: 'vue-router'
+        update-types: ['version-update:semver-major']
       # @eslint/js 10 peer-requires eslint 10; repo is on eslint 9
-      - dependency-name: "@eslint/js"
-        update-types: ["version-update:semver-major"]
+      - dependency-name: '@eslint/js'
+        update-types: ['version-update:semver-major']
     groups:
       npm-minor-patch:
         update-types:
-          - "minor"
-          - "patch"
+          - 'minor'
+          - 'patch'
 
   # GitHub Actions used in .github/workflows/
-  - package-ecosystem: "github-actions"
-    directory: "/"
+  - package-ecosystem: 'github-actions'
+    directory: '/'
     schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "Europe/Berlin"
+      interval: 'weekly'
+      day: 'monday'
+      time: '09:00'
+      timezone: 'Europe/Berlin'
     cooldown:
       default-days: 3
     open-pull-requests-limit: 5
     labels:
-      - "dependencies"
-      - "github-actions"
+      - 'dependencies'
+      - 'github-actions'
     commit-message:
-      prefix: "chore"
-      include: "scope"
+      prefix: 'chore'
+      include: 'scope'
     groups:
       actions-updates:
         update-types:
-          - "minor"
-          - "patch"
+          - 'minor'
+          - 'patch'
