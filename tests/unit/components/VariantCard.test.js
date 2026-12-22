@@ -506,4 +506,37 @@ describe('VariantCard Component (VariantCard.vue)', () => {
     expect(text).not.toContain('0.00 ');
     wrapper.unmount();
   });
+
+  it('says when the scoring default CADD was substituted', async () => {
+    const data = createMockVariantResult('16-2138714-C-T');
+    delete data.annotationData[0].transcript_consequences[0].cadd_phred;
+    queryVariant.mockResolvedValueOnce({ data });
+    const wrapper = mountWithPlugins(VariantCard, {
+      props: { variantInput: '16-2138714-C-T' },
+      global: { provide: { retryState: createMockRetryState() } },
+    });
+    await flushPromises();
+    expect(wrapper.text()).toMatch(/default CADD/i);
+    expect(wrapper.text()).toContain('7.226');
+    expect(
+      wrapper.emitted('variant-score-updated').at(-1)[0].caddDefaultUsed,
+    ).toBe(true);
+    wrapper.unmount();
+  });
+
+  it('does not claim a default CADD when VEP returned one', async () => {
+    queryVariant.mockResolvedValueOnce({
+      data: createMockVariantResult('16-2138714-C-T'),
+    });
+    const wrapper = mountWithPlugins(VariantCard, {
+      props: { variantInput: '16-2138714-C-T' },
+      global: { provide: { retryState: createMockRetryState() } },
+    });
+    await flushPromises();
+    expect(wrapper.text()).not.toMatch(/default CADD/i);
+    expect(
+      wrapper.emitted('variant-score-updated').at(-1)[0].caddDefaultUsed,
+    ).toBe(false);
+    wrapper.unmount();
+  });
 });

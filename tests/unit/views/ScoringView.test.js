@@ -534,4 +534,21 @@ describe('ScoringView View (ScoringView.vue)', () => {
     expect(wrapper.text()).not.toMatch(/same gene/i);
     wrapper.unmount();
   });
+
+  it('records an imputed CADD score in the export', () => {
+    const wrapper = mountScoring();
+    wrapper.vm.handleVariantScoreUpdate({
+      score: 0.5,
+      prioritizedGeneSymbol: 'PKD1',
+      caddDefaultUsed: true,
+      selectedTranscript: { transcript_id: 'T1' },
+    });
+    wrapper.vm.handleGeneScoreUpdate({ score: 0.5, symbol: 'PKD1' });
+    wrapper.vm.handleInheritanceScoreUpdate({ score: 0.8 });
+    wrapper.vm.downloadResults();
+    const [headers, data] = exportUtils.generateCSV.mock.calls[0];
+    expect(headers).toContain('CADD_Default_Used');
+    expect(data[headers.indexOf('CADD_Default_Used')]).toBe('Yes');
+    wrapper.unmount();
+  });
 });

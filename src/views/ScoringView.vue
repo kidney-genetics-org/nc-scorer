@@ -577,6 +577,10 @@ export default {
             data.push(transcript.hgvsc);
           }
 
+          // State whether the variant score used an imputed CADD score.
+          headers.push('CADD_Default_Used');
+          data.push(variantData.caddDefaultUsed ? 'Yes' : 'No');
+
           if (transcript.mane) {
             headers.push('MANE_Status');
             data.push(transcript.mane);

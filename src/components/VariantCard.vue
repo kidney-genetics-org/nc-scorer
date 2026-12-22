@@ -159,6 +159,18 @@
         reference allele that does not match the assembly changes the predicted
         consequence and the variant score.
       </v-alert>
+      <v-alert
+        v-if="activeTab === 0 ? caddDefaultUsed : caddDefaultUsed2"
+        type="info"
+        variant="tonal"
+        class="mb-3"
+      >
+        No CADD score was returned for this variant, so the variant score used
+        the default CADD of {{ CADD_DEFAULT }} (the training-set median). The
+        variant score is therefore less specific than for a variant with a
+        measured CADD score.
+      </v-alert>
+
       <!-- Add tabs for compound heterozygous variants -->
       <v-tabs v-if="hasSecondVariant" v-model="activeTab" class="mb-4" grow>
         <v-tab :value="0">
@@ -497,6 +509,24 @@ import {
 import { scoreInterpretationConfig } from '@/config/scoreInterpretationConfig.js';
 import { API_CACHE_KEY } from '@/composables/useApiCache';
 import { parseUnitScore } from '@/utils/scoringUtils.js';
+import variantScoreVariableConfig from '@/config/scoring/nephro_variant_score/variable_assignment_config.json';
+
+/**
+ * CADD default used by the variant score when VEP returns none. Read from the
+ * scoring configuration so the card can never quote a stale value.
+ */
+const CADD_DEFAULT = (() => {
+  const assignment =
+    variantScoreVariableConfig?.variables?.[
+      'transcript_consequences.*.cadd_phred'
+    ];
+  const match =
+    typeof assignment === 'string'
+      ? assignment.match(/default:([\d.eE+-]+)/)
+      : null;
+  const parsed = match ? Number(match[1]) : Number(assignment?.default);
+  return Number.isFinite(parsed) ? parsed : null;
+})();
 
 export default {
   name: 'VariantCard',
@@ -760,6 +790,24 @@ export default {
     );
     const refMismatch2 = computed(() =>
       findRefMismatch(transcriptOptions2.value),
+    );
+
+    /**
+     * The variant score imputes a CADD score when VEP returns none, which
+     * changes the score materially; say so instead of only showing "NA".
+     *
+     * @param {Array} transcripts - Transcript consequences for one variant.
+     * @returns {boolean} True when no transcript carries a CADD score.
+     */
+    const usesDefaultCadd = (transcripts) =>
+      Array.isArray(transcripts) &&
+      transcripts.length > 0 &&
+      !transcripts.some((tc) => Number.isFinite(Number(tc?.cadd_phred)));
+    const caddDefaultUsed = computed(() =>
+      usesDefaultCadd(transcriptOptions.value),
+    );
+    const caddDefaultUsed2 = computed(() =>
+      usesDefaultCadd(transcriptOptions2.value),
     );
 
     // Function to get color for impact badges
@@ -1116,12 +1164,14 @@ export default {
             prioritizedGeneSymbol: prioritizedGeneSymbol.value, // Use primary prioritized symbol
             frequencyExtracted: frequencyExtracted.value,
             selectedTranscript: selectedTranscript.value,
+            caddDefaultUsed: caddDefaultUsed.value,
             // Optionally include second variant's data if needed by parent
             secondVariantData: {
               geneSummary: annotationSummary2.value,
               prioritizedGeneSymbol: prioritizedGeneSymbol2.value,
               frequencyExtracted: frequencyExtracted2.value,
               selectedTranscript: selectedTranscript2.value,
+              caddDefaultUsed: caddDefaultUsed2.value,
             },
           });
         }
@@ -1135,6 +1185,7 @@ export default {
             prioritizedGeneSymbol: prioritizedGeneSymbol.value,
             frequencyExtracted: frequencyExtracted.value, // Include frequency data
             selectedTranscript: selectedTranscript.value, // Include selected transcript data
+            caddDefaultUsed: caddDefaultUsed.value,
           });
         }
       }
@@ -1144,6 +1195,9 @@ export default {
       scoreError,
       refMismatch,
       refMismatch2,
+      caddDefaultUsed,
+      caddDefaultUsed2,
+      CADD_DEFAULT,
       // UI Control
       activeTab,
       hasSecondVariant,
