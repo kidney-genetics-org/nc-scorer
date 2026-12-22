@@ -8,7 +8,7 @@ Click **Batch** in the main navigation menu or open the application's `/batch` p
 
 ## Input Format
 
-Enter one variant per line. Optional inheritance and segregation values follow the variant, separated by **tab characters**:
+Enter one variant per line. Optional inheritance and segregation p-values follow the variant, separated by **tab characters**:
 
 ```text
 1-55051215-G-GA	Inherited dominant	0.05
@@ -16,7 +16,7 @@ NM_001009944.3:c.11935C>T	Inherited dominant
 NM_033380.3:c.1871G>A	Denovo
 ```
 
-Paste the lines without a header or comment lines. Blank lines are ignored. A variant alone is also accepted: omitted inheritance becomes **Unknown**, and omitted segregation is treated as missing.
+Paste the lines without a header or comment lines. Blank lines are ignored. A variant alone is also accepted: omitted inheritance becomes **Unknown**, and an omitted segregation p-value is treated as missing.
 
 ### Supported Variant Formats
 
@@ -34,7 +34,7 @@ Paste the lines without a header or comment lines. Blank lines are ignored. A va
 
 Use these exact labels. For a compound heterozygous assessment with two variants, use **Score a variant** on the home page; the batch format has no second-variant column.
 
-Segregation values must be between **0 and 1**. When a pattern expects segregation evidence and the value is missing, the inheritance component receives a **20% reduction**. See [Usage](./usage#segregation-evidence) for how the value is interpreted.
+Segregation p-values must be between **0 and 1**, and **lower values mean stronger evidence** (p ≤ 0.001 earns full credit; p = 1 adds none). When a pattern expects segregation evidence and the value is missing, the inheritance component receives a **20% reduction**. **Denovo** and **Unknown** rows carry no segregation evidence, so a third column on those rows is ignored. See [Usage](./usage#segregation-evidence) for how the value is interpreted.
 
 ## Processing
 

@@ -178,6 +178,60 @@ describe('Scoring search submission', () => {
   });
 });
 
+describe('segregation evidence wording', () => {
+  it('labels the segregation field as a p-value and states the direction', async () => {
+    const wrapper = mount(ScoringSearch, {
+      global: {
+        plugins: [createVuetify({ components })],
+        stubs: { RouterLink: true },
+      },
+    });
+    wrapper
+      .findAllComponents(components.VSelect)[1]
+      .vm.$emit('update:modelValue', 'Inherited dominant');
+    await wrapper.vm.$nextTick();
+    const field = wrapper
+      .findAllComponents(components.VTextField)
+      .find((item) => item.props('id') === 'segregation-probability-input');
+    expect(field.props('label')).toBe('Segregation p-value (optional)');
+    expect(field.props('hint')).toContain(
+      'Lower values mean stronger segregation evidence',
+    );
+    expect(field.props('hint')).not.toMatch(/probability/i);
+    wrapper.unmount();
+  });
+
+  it('demonstrates real segregation evidence in the dominant examples', () => {
+    const wrapper = mountForm();
+    const dominant = wrapper.vm.examples.filter(
+      (example) => example.to.query.inheritance === 'Inherited dominant',
+    );
+    expect(dominant).toHaveLength(2);
+    expect(dominant.map((example) => example.to.query.segregation)).toEqual([
+      '0.03',
+      '0.001',
+    ]);
+    for (const example of dominant) {
+      // A p-value of 0.95 demonstrates no segregation evidence at all.
+      expect(Number(example.to.query.segregation)).toBeLessThanOrEqual(0.05);
+      expect(example.detail).toContain('p =');
+    }
+    wrapper.unmount();
+  });
+
+  it('keeps the segregation query parameter name so saved links stay valid', async () => {
+    const wrapper = mountForm();
+    Object.assign(wrapper.vm, {
+      variantInput: '1-55051215-G-GA',
+      inheritance: 'Inherited dominant',
+      segregation: '0.03',
+    });
+    await wrapper.find('form').trigger('submit');
+    expect(push.mock.lastCall[0].query.segregation).toBe('0.03');
+    wrapper.unmount();
+  });
+});
+
 describe('variant lookup submission', () => {
   it('submits the variant and assembly chosen through the rendered controls', async () => {
     push.mockClear();

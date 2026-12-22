@@ -100,7 +100,14 @@ import ContentContainer from '@/components/ContentContainer.vue';
       </section>
 
       <section id="segregation-section" aria-labelledby="segregation-heading">
-        <h2 id="segregation-heading">When segregation data is missing</h2>
+        <h2 id="segregation-heading">Segregation evidence</h2>
+        <p>
+          Segregation is entered as a p-value: the chance that the observed
+          co-segregation of variant and phenotype in the family is coincidental.
+          Lower values indicate stronger segregation evidence. A value at or
+          below the 0.001 threshold (p ≤ 0.001) raises the inheritance score to
+          its maximum, while p = 1 leaves the pattern's base score unchanged.
+        </p>
         <p>
           When segregation is expected but missing, the inheritance score is
           multiplied by 0.8 (a 20% reduction). This adjustment applies only to
@@ -109,8 +116,9 @@ import ContentContainer from '@/components/ContentContainer.vue';
         </p>
         <p>
           De novo, unknown, and suspected compound heterozygous patterns do not
-          receive this missing-data penalty. Zero is a valid segregation input,
-          not missing data.
+          receive this missing-data penalty; segregation evidence is not
+          available for them, so a supplied value is ignored. Zero is a valid
+          segregation input, not missing data.
         </p>
       </section>
 

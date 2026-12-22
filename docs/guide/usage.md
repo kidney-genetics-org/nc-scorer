@@ -7,16 +7,18 @@ Open the [NC-Scorer application](https://nc-scorer.kidney-genetics.org/), or use
 1. Enter a variant in VCF-style notation, such as `1-55051215-G-GA`, or HGVS notation, such as `NM_001009944.3:c.11935C>T`.
 2. Choose the genome assembly: **GRCh38 / hg38** or **GRCh37 / hg19**. It must match your variant coordinates.
 3. Select the inheritance pattern. For compound heterozygous analysis, enter the required second variant.
-4. If a segregation field appears, enter a value from **0 to 1**, or leave it blank when unknown.
+4. If a segregation field appears, enter a **p-value** from **0 to 1**, or leave it blank when unknown.
 5. Select **Calculate score**, then review the gene, variant, and inheritance evidence alongside the combined score.
 
 The example links open assessments with their listed inheritance and assembly settings. Use **Edit Search** on the result page to return to the form with your current inputs.
 
 ### Segregation evidence
 
-The calculation treats the segregation value as a p-value: smaller values increase the inheritance score. Zero is a valid supplied value. Leaving the field blank applies a **0.8 multiplier to the inheritance score** when that inheritance pattern expects segregation evidence. This is a 20% reduction of the inheritance component, not of the combined NCS.
+The field is a **p-value**, not a confidence level: it is the chance that the observed co-segregation of variant and phenotype in the family is coincidental. **Lower values mean stronger evidence.** A value at or below the 0.001 threshold (p ≤ 0.001) raises the inheritance score to its maximum, while p = 1 leaves the pattern's base score unchanged. Entering 0.95 to mean "95% confident" therefore adds almost nothing; a family with five informative meioses is about p = 0.03, and ten is about p = 0.001.
 
-The form hides segregation for **Denovo**, **Unknown**, and **Compound heterozygous (suspected)**; these patterns do not receive a missing-segregation penalty.
+Zero is a valid supplied value. Leaving the field blank applies a **0.8 multiplier to the inheritance score** when that inheritance pattern expects segregation evidence. This is a 20% reduction of the inheritance component, not of the combined NCS.
+
+The form hides segregation for **Denovo**, **Unknown**, and **Compound heterozygous (suspected)**. These patterns carry no segregation evidence: they receive no missing-segregation penalty, and a value supplied through batch input or a saved link is ignored.
 
 ## Variant details
 
@@ -34,7 +36,7 @@ Each component is on a **0–1** scale. The combined score is on a **0–10** sc
 NCS = (Gene Score × 4) + (Variant Score × 4) + (Inheritance Score × 2)
 ```
 
-The gene component uses the stored gene score. The variant component uses CADD, gnomAD population frequencies, and VEP consequence and impact annotations. The inheritance component uses the selected pattern and segregation evidence.
+The gene component uses the stored gene score. The variant component uses CADD, gnomAD population frequencies, and VEP consequence and impact annotations. The inheritance component uses the selected pattern and the segregation p-value.
 
 | Combined NCS | Priority |
 | ------------ | -------- |

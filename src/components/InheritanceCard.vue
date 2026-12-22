@@ -23,7 +23,7 @@
           variant="tonal"
           class="mb-3"
         >
-          Segregation probability must be a number between 0 and 1.
+          Segregation p-value must be a number between 0 and 1.
         </v-alert>
         <section aria-label="Inheritance evidence">
           <v-table class="summary-table">
@@ -33,7 +33,7 @@
                 :config="{
                   label: 'Inheritance Score',
                   description:
-                    'Combined score based on the inheritance pattern and segregation probability.',
+                    'Combined score based on the inheritance pattern and segregation p-value.',
                   style: 'chip',
                   font: 'bold',
                   defaultColor: 'primary',
@@ -55,9 +55,9 @@
               <!-- Segregation Probability Row -->
               <DataDisplayRow
                 :config="{
-                  label: 'Segregation Probability',
+                  label: 'Segregation p-value',
                   description:
-                    'The probability of segregation (value between 0 and 1).',
+                    'Chance that the observed co-segregation in the family is coincidental (0 to 1). Lower values indicate stronger segregation evidence.',
                   format: 'number',
                   round: 3,
                 }"

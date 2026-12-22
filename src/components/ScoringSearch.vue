@@ -51,7 +51,7 @@
     <v-text-field
       v-if="showSegregationInput"
       v-model="segregation"
-      label="Segregation probability (optional)"
+      label="Segregation p-value (optional)"
       type="number"
       min="0"
       max="1"
@@ -59,7 +59,7 @@
       variant="outlined"
       :rules="segregationRules"
       id="segregation-probability-input"
-      hint="Enter 0 to 1. If unknown, leave blank: the inheritance score receives a 20% penalty."
+      hint="Lower values mean stronger segregation evidence: p ≤ 0.001 earns the maximum credit, p = 1 adds none. Enter 0 to 1, or leave blank and the inheritance score receives a 20% penalty."
       persistent-hint
     />
     <v-alert
@@ -162,26 +162,28 @@ const error = ref(null);
 const examples = [
   {
     label: '1-55051215-G-GA',
-    detail: 'Inherited dominant · segregation 0.95',
+    detail: 'Inherited dominant · segregation p = 0.03',
     to: {
       name: 'ScoringView',
       params: { variantInput: '1-55051215-G-GA' },
       query: {
         inheritance: 'Inherited dominant',
-        segregation: '0.95',
+        // 0.5^5: five informative meioses co-segregating in a dominant pedigree.
+        segregation: '0.03',
         assembly: 'GRCh38',
       },
     },
   },
   {
     label: 'PKD1 · NM_001009944.3:c.11935C>T',
-    detail: 'Inherited dominant · segregation 0.95',
+    detail: 'Inherited dominant · segregation p = 0.001',
     to: {
       name: 'ScoringView',
       params: { variantInput: 'NM_001009944.3:c.11935C>T' },
       query: {
         inheritance: 'Inherited dominant',
-        segregation: '0.95',
+        // 0.001 is the gamma threshold (~10 informative meioses): full credit.
+        segregation: '0.001',
         assembly: 'GRCh38',
       },
     },

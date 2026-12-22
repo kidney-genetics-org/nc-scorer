@@ -47,6 +47,22 @@ it.each([Infinity, -1, 2])(
   },
 );
 
+it('names the segregation row as a p-value and explains its direction', () => {
+  const wrapper = mountWithPlugins(InheritanceCard, {
+    props: { inheritance: 'Inherited dominant', segregation: 0.03 },
+  });
+  expect(wrapper.text()).toContain('Segregation p-value');
+  expect(wrapper.text()).not.toMatch(/segregation probability/i);
+  const row = wrapper
+    .findAllComponents({ name: 'DataDisplayRow' })
+    .find((item) => item.props('config').label === 'Segregation p-value');
+  // The description reaches the user through the label tooltip.
+  expect(row.props('config').description).toContain(
+    'Lower values indicate stronger segregation evidence',
+  );
+  wrapper.unmount();
+});
+
 it('displays zero segregation as evidence instead of missing data', () => {
   const wrapper = mountWithPlugins(InheritanceCard, {
     props: { inheritance: 'Inherited dominant', segregation: 0 },
@@ -61,7 +77,7 @@ it('shows invalid segregation input without crashing or emitting a usable score'
     props: { inheritance: 'Inherited dominant', segregation: 'invalid' },
   });
   expect(wrapper.text()).toContain(
-    'Segregation probability must be a number between 0 and 1.',
+    'Segregation p-value must be a number between 0 and 1.',
   );
   expect(wrapper.emitted('inheritance-score-updated')[0][0].score).toBe(null);
   wrapper.unmount();
