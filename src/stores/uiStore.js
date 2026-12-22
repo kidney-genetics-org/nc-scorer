@@ -86,6 +86,9 @@ export const useUiStore = defineStore('ui', () => {
       queueTimer = setTimeout(() => {
         queueTimer = null;
         if (notification.queue.length === 0) return;
+        // A notification raised during the 300 ms gap is already on screen;
+        // overwriting it would cut it to a quarter of a second and lose it.
+        if (notification.visible) return;
         const next = notification.queue.shift();
         Object.assign(notification, next, { visible: true });
       }, 300);

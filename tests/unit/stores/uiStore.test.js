@@ -51,6 +51,32 @@ describe('notification queue', () => {
     expect(store.notification.visible).toBe(true);
   });
 
+  it('does not overwrite a notification raised during the drain delay', async () => {
+    store.notify('first');
+    store.notify('queued');
+    store.notification.visible = false;
+    await nextTick();
+
+    // An error raised 50 ms into the 300 ms drain delay is already on screen.
+    vi.advanceTimersByTime(50);
+    store.notifyError('urgent');
+    await nextTick();
+    expect(store.notification.message).toBe('urgent');
+
+    vi.advanceTimersByTime(250);
+    await nextTick();
+    // Shifting the queue here would cut 'urgent' to a quarter of a second.
+    expect(store.notification.message).toBe('urgent');
+    expect(store.notification.queue).toHaveLength(1);
+
+    // It is not lost either: it drains when 'urgent' is dismissed.
+    store.closeNotification();
+    await nextTick();
+    vi.advanceTimersByTime(300);
+    await nextTick();
+    expect(store.notification.message).toBe('queued');
+  });
+
   it('drains the queue on an explicit close as well', async () => {
     store.notifyError('failed');
     store.notifySuccess('recovered');
