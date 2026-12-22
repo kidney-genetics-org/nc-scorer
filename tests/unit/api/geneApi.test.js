@@ -30,10 +30,7 @@ const summaryRows = [
 const mockSummary = (rows = summaryRows) => {
   axios.get.mockImplementation(async (url) => {
     if (url === geneApiConfig.geneInfoSummaryUrl) return { data: rows };
-    if (url === geneApiConfig.symbolsIndexUrl) {
-      return { data: ['C9orf72', 'COL4A5', 'PKD1', 'PPP2CA'] };
-    }
-    return { data: ['2207', '9008', '9299', '28337'] };
+    throw new Error(`unexpected request: ${url}`);
   });
 };
 

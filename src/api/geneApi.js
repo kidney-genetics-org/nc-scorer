@@ -17,32 +17,6 @@ function requestGene(url) {
 }
 
 /**
- * Fetch the index of gene symbols.
- * @returns {Promise<Array>} The symbols index.
- */
-export async function fetchSymbolsIndex() {
-  return retryWithBackoff(async () => {
-    const response = await axios.get(geneApiConfig.symbolsIndexUrl, {
-      timeout: 15000,
-    });
-    return response.data;
-  });
-}
-
-/**
- * Fetch the index of HGNC IDs.
- * @returns {Promise<Array>} The HGNC ID index.
- */
-export async function fetchHgncIndex() {
-  return retryWithBackoff(async () => {
-    const response = await axios.get(geneApiConfig.hgncIndexUrl, {
-      timeout: 15000,
-    });
-    return response.data;
-  });
-}
-
-/**
  * Restore the canonical spelling of an open reading frame symbol.
  *
  * The published gene files are case-sensitive: `symbols/C9orf72.json` exists
