@@ -14,18 +14,22 @@ NC-Scorer is organized into several key modules:
 ## Architecture Principles
 
 ### API Integration
+
 All external API calls follow these patterns:
+
 - Exponential backoff retry logic
 - Client-side caching with TTL
 - Error handling with user notifications
 - Loading state management
 
 ### State Management
+
 - **Settings**: Persistent preferences in localStorage
 - **UI State**: Transient state in Pinia stores
 - **Cache**: SessionStorage with configurable TTL
 
 ### Configuration
+
 - JSON-based configuration files
 - Hot-reloadable in development
 - Type-safe imports
@@ -33,16 +37,18 @@ All external API calls follow these patterns:
 ## Common Patterns
 
 ### API Calls with Retry
+
 ```javascript
 import { retryWithBackoff } from '@/utils/retry';
 
-const data = await retryWithBackoff(
-  async () => await axios.get(url),
-  { maxAttempts: 3, initialDelay: 1000 }
-);
+const data = await retryWithBackoff(async () => await axios.get(url), {
+  maxAttempts: 3,
+  initialDelay: 1000,
+});
 ```
 
 ### Caching
+
 ```javascript
 import { useApiCache } from '@/composables/useApiCache';
 
@@ -55,6 +61,7 @@ if (!cached) {
 ```
 
 ### Logging
+
 ```javascript
 import { logService } from '@/services/logService';
 

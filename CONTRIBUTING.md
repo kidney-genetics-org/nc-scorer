@@ -18,7 +18,22 @@ git checkout -b 123-fix-button-styling
 
 ## Get the test suite running
 
-*(Placeholder: Add instructions on how to run the test suite here once testing is implemented.)*
+The project uses [Vitest](https://vitest.dev/) with happy-DOM. Install
+dependencies with `npm ci`, then:
+
+```bash
+npm run test          # watch mode
+npm run test:run      # single run
+npm run test:coverage # single run with a v8 coverage report
+```
+
+Run a single file with `npx vitest run tests/unit/path/to/file.test.js`.
+
+Every change must pass the same gates CI runs:
+
+```bash
+npm run validate      # lint + typecheck + test:run + build
+```
 
 ## Implement your fix or feature
 
@@ -56,13 +71,22 @@ Once you've updated your branch, push the changes with `git push --force-with-le
 
 A PR can only be merged into main by a maintainer if:
 
-*   It is passing CI.
-*   It has been approved by at least one maintainer.
-*   It has no requested changes.
-*   It is up to date with current main.
+- It is passing CI.
+- It has been approved by at least one maintainer.
+- It has no requested changes.
+- It is up to date with current main.
 
 Any maintainer is allowed to merge a PR if all of these conditions are met.
 
 ## Shipping a release (for maintainers)
 
-Maintainers should follow the release process outlined in the project's internal documentation. *(Placeholder: Add details about the release process if applicable)*
+Releases are automated. Merging to `main` runs the **Semantic Release**
+workflow, whose `verify` job must pass lint, typecheck, tests and the build
+before the `release` job runs `semantic-release`. That determines the version
+from the Conventional Commit history, updates `package.json`,
+`package-lock.json`, `CHANGELOG.md` and `CITATION.cff` (via
+`scripts/sync-citation-version.js`, which also retags `docs/guide/citation.md`
+and `docs/faq.md`), tags the commit and publishes a GitHub release. A
+successful release triggers the **Deploy to GitHub Pages** workflow.
+
+Do not create tags by hand; they would race the workflow.

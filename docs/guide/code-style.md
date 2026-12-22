@@ -5,23 +5,34 @@ NC-Scorer uses ESLint and Prettier to enforce consistent code style.
 ## Running Linters
 
 ```bash
-# Check and auto-fix issues
+# Report problems (does not modify files)
 npm run lint
 
-# Alternative command
+# Report and auto-fix what ESLint can fix
 npm run lint:fix
+
+# Check Prettier formatting (does not modify files)
+npm run format:check
+
+# Rewrite files with Prettier
+npm run format
 ```
+
+`npm run lint` covers `src/`, `scripts/`, `tests/` and the root configuration
+files. Prettier settings live in `.prettierrc.json`.
 
 ## Style Rules
 
 ### JavaScript/Vue
+
 - **Quotes**: Single quotes for strings
 - **Semicolons**: Required
 - **Indentation**: 2 spaces
-- **Line length**: 100 characters max
+- **Line length**: Prettier's default print width (80)
 - **Trailing commas**: Required in multi-line structures
 
 ### Vue Components
+
 - Use Composition API (`<script setup>`)
 - Place components in appropriate directories:
   - `components/` - Reusable components
@@ -61,6 +72,7 @@ npm run commit
 ```
 
 Format:
+
 ```
 <type>(<scope>): <description>
 
@@ -69,6 +81,7 @@ Format:
 ```
 
 Types:
+
 - `feat`: New feature
 - `fix`: Bug fix
 - `docs`: Documentation

@@ -31,7 +31,7 @@ NC-Scorer generates three main scores that contribute to the overall assessment:
 
 1. **Gene Score** (0-1): Summarizes gene evidence for kidney disease prioritization
 2. **Variant Score** (0-1): Summarizes variant annotation evidence
-3. **Inheritance Score** (0-1): Combines the selected inheritance pattern and segregation evidence
+3. **Inheritance Score** (0-1): Combines the selected inheritance pattern and the segregation p-value (a _lower_ p-value means stronger co-segregation evidence)
 
 The final **Nephro Candidate Score (NCS)** ranges from 0-10:
 
@@ -59,7 +59,7 @@ The application performs scoring in the browser and sends variant queries to ext
 
 ### What algorithms are used for scoring?
 
-The application combines a stored gene score, a variant score calculated from CADD, gnomAD frequencies, and VEP consequence and impact annotations, and an inheritance score calculated from the selected pattern and segregation value. The combined formula is **Gene × 4 + Variant × 4 + Inheritance × 2**. See [Scoring System](./guide/scoring-system) for the component scales and missing-evidence rules.
+The application combines a stored gene score, a variant score calculated from CADD, gnomAD frequencies, and VEP consequence and impact annotations, and an inheritance score calculated from the selected pattern and the segregation p-value (lower means stronger evidence; when it is expected but omitted, only the inheritance component is multiplied by 0.8). The combined formula is **Gene × 4 + Variant × 4 + Inheritance × 2**. See [Scoring System](./guide/scoring-system) for the component scales and missing-evidence rules.
 
 ### Which genome builds are supported?
 
