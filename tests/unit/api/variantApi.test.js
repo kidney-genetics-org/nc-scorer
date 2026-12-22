@@ -262,6 +262,33 @@ describe('queryVariant', () => {
     expect(coordinateCache.getVcf('NM_TEST:c.1A>G')).toBeNull();
   });
 
+  it('persists the prioritized gene symbol, not the first of all transcripts', async () => {
+    variantLinker.analyzeVariant.mockResolvedValueOnce([
+      {
+        annotationData: [
+          {
+            variantKey: '16-2138715-G-A',
+            // VEP returns every overlapping gene, sorted alphabetically.
+            gene_symbol: ['MIR1225', 'MIR6511B1', 'PKD1'],
+            transcript_consequences: [
+              { gene_symbol: 'MIR6511B1', impact: 'MODIFIER' },
+              { gene_symbol: 'MIR1225', impact: 'MODIFIER' },
+              {
+                gene_symbol: 'PKD1',
+                impact: 'MODERATE',
+                mane: 'MANE_Select',
+              },
+            ],
+          },
+        ],
+      },
+    ]);
+    await queryVariant('NM_001009944.3:c.11698G>A');
+    expect(coordinateCache.getGeneSymbol('NM_001009944.3:c.11698G>A')).toBe(
+      'PKD1',
+    );
+  });
+
   it('forwards AbortSignal in requestOptions to analyzeVariant', async () => {
     const controller = new AbortController();
     await queryVariant('1-100-A-G', { signal: controller.signal });

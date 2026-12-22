@@ -4,6 +4,7 @@ import { retryWithBackoff } from '@/utils/retry.js';
 import { useNotifications } from '@/composables/useNotifications';
 import { coordinateCache } from '@/services/coordinateCache.js';
 import { fetchGeneDetails } from '@/api/geneApi.js';
+import { getPrioritizedGeneSymbol } from '@/utils/geneSymbolUtils.js';
 import {
   normalizeAssembly,
   UNSUPPORTED_ASSEMBLY_MESSAGE,
@@ -233,13 +234,19 @@ export async function queryVariant(variantInput, options = {}) {
           topItem?.variantKey ||
           anno?.variantKey ||
           (isAccelerated ? queryInput : null);
-        let rawGene =
-          anno?.gene_symbol ||
-          topItem?.geneSymbol ||
-          topItem?.gene_symbol ||
-          null;
-        if (Array.isArray(rawGene)) {
-          rawGene = rawGene[0];
+        // VEP reports every overlapping gene; persist the same symbol the UI
+        // shows (MANE Select, then impact severity) instead of the first entry
+        // of an alphabetically sorted list.
+        let rawGene = getPrioritizedGeneSymbol(anno) || null;
+        if (!rawGene) {
+          rawGene =
+            anno?.gene_symbol ||
+            topItem?.geneSymbol ||
+            topItem?.gene_symbol ||
+            null;
+          if (Array.isArray(rawGene)) {
+            rawGene = rawGene[0];
+          }
         }
         const geneSymbol = typeof rawGene === 'string' ? rawGene.trim() : null;
 
