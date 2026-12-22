@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import yaml from 'yaml';
 import packageJson from '../../package.json';
+import { retagReleaseLines } from '../../scripts/sync-citation-version.js';
 
 const rootDir = path.resolve(__dirname, '../../');
 const citationPath = path.join(rootDir, 'CITATION.cff');
@@ -12,6 +13,61 @@ const faqPath = path.join(rootDir, 'docs/faq.md');
 const citationDocPath = path.join(rootDir, 'docs/guide/citation.md');
 
 const PREPRINT_DOI = '10.1101/2025.09.29.25336840';
+
+const releaseConfigPath = path.join(rootDir, '.releaserc.json');
+
+/** Every release tag (vX.Y.Z) a file names. */
+function releaseTags(contents) {
+  return [...new Set(contents.match(/v\d+\.\d+\.\d+/g) ?? [])];
+}
+
+describe('Release version drift', () => {
+  const expectedTag = `v${packageJson.version}`;
+
+  it('names only the current release tag in CITATION.cff', () => {
+    // CITATION.cff declared 3.7.2 while its identifiers still pointed at
+    // the v3.7.0 release.
+    expect(releaseTags(fs.readFileSync(citationPath, 'utf8'))).toEqual([
+      expectedTag,
+    ]);
+  });
+
+  it.each(['docs/guide/citation.md', 'docs/faq.md'])(
+    'names only the current release tag in %s',
+    (relativePath) => {
+      // citation.md said v3.7.0 and faq.md said v3.5.4 against package.json 3.7.2.
+      const contents = fs.readFileSync(path.join(rootDir, relativePath), 'utf8');
+      expect(releaseTags(contents)).toEqual([expectedTag]);
+    },
+  );
+
+  it('rewrites only the lines that name an NC-Scorer release', () => {
+    const sample = [
+      '> **NC-Scorer: Nephro Candidate Score (v1.2.3).**',
+      '> Release Tag: [v1.2.3](https://example.org/releases/tag/v1.2.3)',
+      '  version      = {v1.2.3},',
+      'Requires Node v22.14.0 or newer.',
+    ].join('\n');
+
+    const rewritten = retagReleaseLines(sample, 'v9.9.9');
+    expect(rewritten).not.toContain('v1.2.3');
+    // An unrelated version in prose must survive.
+    expect(rewritten).toContain('Node v22.14.0');
+  });
+
+  it('commits the lockfile with the release so it cannot drift', () => {
+    // .releaserc.json omitted package-lock.json, so the lock stayed on the
+    // previous version while package.json moved on.
+    const releaseConfig = JSON.parse(
+      fs.readFileSync(releaseConfigPath, 'utf8'),
+    );
+    const gitPlugin = releaseConfig.plugins.find(
+      (plugin) => Array.isArray(plugin) && plugin[0] === '@semantic-release/git',
+    );
+    expect(gitPlugin?.[1]?.assets).toContain('package-lock.json');
+    expect(gitPlugin?.[1]?.assets).toContain('CITATION.cff');
+  });
+});
 
 describe('Citation & Research Best Practices Metadata', () => {
   describe('CITATION.cff Specification (v1.2.0)', () => {

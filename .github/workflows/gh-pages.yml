@@ -4,7 +4,10 @@
 name: Deploy to GitHub Pages
 
 on:
-  # Trigger deployment when the "Semantic Release" workflow completes successfully on main
+  # Trigger deployment when the "Semantic Release" workflow completes
+  # successfully on main. That workflow now gates its release job on a verify
+  # job (lint, typecheck, test, build), so the deploy chain is
+  # verify -> release -> deploy and an unverified commit cannot reach Pages.
   workflow_run:
     workflows: ['Semantic Release']
     types:
