@@ -96,7 +96,9 @@ export async function fetchGeneSearchIndices(options = {}) {
     const { data } = await fetchAllGeneScores({ skipCache, apiCache });
     const rows = Array.isArray(data) ? data : [];
 
+    /** @type {Object<string, string>} */
     const hgncToSymbolMap = {};
+    /** @type {Array<{symbol: string, hgncId: string|null, display: string}>} */
     const combinedItems = [];
 
     for (const row of rows) {
