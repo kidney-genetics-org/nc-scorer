@@ -54,6 +54,38 @@ import { logService } from '@/services/logService';
 import { useRouter } from 'vue-router';
 import { fetchGeneSearchIndices, normalizeGeneSymbol } from '@/api/geneApi.js';
 
+// Match quality, best first. `auto-select-first` picks bucket 0, so an exact
+// symbol or identifier must always rank ahead of a partial match.
+const MATCH_RANKS = 7;
+const SUGGESTION_LIMIT = 10;
+
+/**
+ * Rank one autocomplete item against the query, or -1 when it does not match.
+ * The query is never tested against the identifier the other way round:
+ * `'COL4A5'.includes('5')` made A1BG (HGNC:5) match almost every query.
+ * @param {Object} item - Autocomplete item with symbol, hgncId and display.
+ * @param {string} query - Lower-cased search text.
+ * @param {string} hgncQuery - Search text with any `hgnc:` prefix removed.
+ * @returns {number} Match rank, lower is better, or -1 for no match.
+ */
+function rankItem(item, query, hgncQuery) {
+  const symbol = item.symbol ? item.symbol.toLowerCase() : '';
+  const hgncId =
+    item.hgncId === null || item.hgncId === undefined
+      ? ''
+      : String(item.hgncId);
+  const display = item.display ? item.display.toLowerCase() : '';
+
+  if (symbol && symbol === query) return 0;
+  if (hgncId && hgncId === hgncQuery) return 1;
+  if (symbol && symbol.startsWith(query)) return 2;
+  if (hgncId && hgncId.startsWith(hgncQuery)) return 3;
+  if (symbol && symbol.includes(query)) return 4;
+  if (hgncId && hgncId.includes(hgncQuery)) return 5;
+  if (display && display.includes(query)) return 6;
+  return -1;
+}
+
 export default {
   name: 'GeneSearch',
   setup() {
@@ -82,34 +114,6 @@ export default {
     const onClear = () => {
       filterText.value = '';
       submittableText.value = '';
-    };
-
-    // Match quality, best first. `auto-select-first` picks bucket 0, so an
-    // exact symbol or identifier must always rank ahead of a partial match.
-    const MATCH_RANKS = 7;
-    const SUGGESTION_LIMIT = 10;
-
-    /**
-     * Rank one item against the query, or -1 when it does not match.
-     * The query is never tested against the identifier the other way round:
-     * `'COL4A5'.includes('5')` made A1BG (HGNC:5) match almost every query.
-     */
-    const rankItem = (item, query, hgncQuery) => {
-      const symbol = item.symbol ? item.symbol.toLowerCase() : '';
-      const hgncId =
-        item.hgncId === null || item.hgncId === undefined
-          ? ''
-          : String(item.hgncId);
-      const display = item.display ? item.display.toLowerCase() : '';
-
-      if (symbol && symbol === query) return 0;
-      if (hgncId && hgncId === hgncQuery) return 1;
-      if (symbol && symbol.startsWith(query)) return 2;
-      if (hgncId && hgncId.startsWith(hgncQuery)) return 3;
-      if (symbol && symbol.includes(query)) return 4;
-      if (hgncId && hgncId.includes(hgncQuery)) return 5;
-      if (display && display.includes(query)) return 6;
-      return -1;
     };
 
     // Filtered items based on current search query - limited to 10 suggestions
