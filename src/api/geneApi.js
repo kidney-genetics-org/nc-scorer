@@ -66,14 +66,12 @@ function normalizeHgncId(value) {
  * requested through that function to share its cache entry instead of adding a
  * second multi-megabyte download.
  *
- * `symbolsIndex` and `hgncIndex` are retained for callers that report index
- * sizes. They are NOT positionally paired; use `combinedItems` or
- * `hgncToSymbolMap` for any symbol/identifier association.
- *
  * @param {Object} [options={}] - Options for fetching indices.
  * @param {boolean} [options.skipCache=false] - If true, bypasses cache.
  * @param {Object} [options.apiCache=null] - Optional API cache instance from useApiCache composable.
- * @returns {Promise<Object>} Object containing both symbol and HGNC indices.
+ * @returns {Promise<{combinedItems: Array<{symbol: string, hgncId: string|null,
+ *   display: string}>, hgncToSymbolMap: Object<string, string>}>} Alphabetical
+ *   suggestions and the HGNC-to-symbol lookup.
  */
 export async function fetchGeneSearchIndices(options = {}) {
   const { skipCache = false, apiCache = null } = options;
@@ -98,8 +96,6 @@ export async function fetchGeneSearchIndices(options = {}) {
     const { data } = await fetchAllGeneScores({ skipCache, apiCache });
     const rows = Array.isArray(data) ? data : [];
 
-    const symbolsIndex = [];
-    const hgncIndex = [];
     const hgncToSymbolMap = {};
     const combinedItems = [];
 
@@ -122,21 +118,17 @@ export async function fetchGeneSearchIndices(options = {}) {
     combinedItems.sort((a, b) =>
       a.symbol < b.symbol ? -1 : a.symbol > b.symbol ? 1 : 0,
     );
-    for (const item of combinedItems) {
-      symbolsIndex.push(item.symbol);
-      if (item.hgncId !== null) hgncIndex.push(item.hgncId);
-    }
-
     const result = {
-      symbolsIndex,
-      hgncIndex,
       hgncToSymbolMap,
       combinedItems,
     };
 
-    // Cache the result
+    // Cache the result. It is derived from the gene summary, which has its own
+    // persisted entry, so this copy stays in memory.
     if (!skipCache && cacheKey && apiCache) {
-      apiCache.setCachedItem(cacheKey, result, 24 * 60 * 60 * 1000); // 24 hours
+      apiCache.setCachedItem(cacheKey, result, 24 * 60 * 60 * 1000, {
+        persist: false,
+      }); // 24 hours
     }
 
     return result;

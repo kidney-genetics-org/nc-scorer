@@ -52,13 +52,25 @@ describe('gene search indices', () => {
       { symbol: 'PKD1', hgncId: '9008', display: 'PKD1 (HGNC:9008)' },
       { symbol: 'PPP2CA', hgncId: '9299', display: 'PPP2CA (HGNC:9299)' },
     ]);
-    expect(result.symbolsIndex).toEqual([
-      'C9orf72',
-      'COL4A5',
-      'PKD1',
-      'PPP2CA',
+    expect(Object.keys(result).sort()).toEqual([
+      'combinedItems',
+      'hgncToSymbolMap',
     ]);
-    expect(result.hgncIndex).toHaveLength(4);
+  });
+
+  it('keeps the derived index out of sessionStorage', async () => {
+    mockSummary();
+    const apiCache = useApiCache();
+    await fetchGeneSearchIndices({ apiCache });
+    const persisted = JSON.parse(
+      sessionStorage.getItem('nc-scorer-api-cache-v2') ?? '{}',
+    );
+    const keys = Object.keys(persisted);
+    // The summary it is derived from is persisted; the derived copy is not.
+    expect(keys.some((key) => key.startsWith('gene-scores-all'))).toBe(true);
+    expect(keys.some((key) => key.startsWith('gene-search-indices'))).toBe(
+      false,
+    );
   });
 
   it('reuses the summary download already made for the score table', async () => {
@@ -83,7 +95,10 @@ describe('gene search indices', () => {
       null,
     ]);
     const result = await fetchGeneSearchIndices();
-    expect(result.symbolsIndex).toEqual(['NOID', 'PKD1']);
+    expect(result.combinedItems.map((item) => item.symbol)).toEqual([
+      'NOID',
+      'PKD1',
+    ]);
     expect(result.combinedItems).toContainEqual({
       symbol: 'NOID',
       hgncId: null,

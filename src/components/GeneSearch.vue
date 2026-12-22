@@ -156,7 +156,7 @@ export default {
         }));
 
         logService.info(
-          `Loaded ${result.symbolsIndex.length} gene symbols and ${result.hgncIndex.length} HGNC IDs for search`,
+          `Loaded ${result.combinedItems.length} genes for search`,
         );
       } catch (err) {
         logService.error('Error loading gene search indices:', err);

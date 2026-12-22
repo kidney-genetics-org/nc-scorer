@@ -24,6 +24,11 @@ export function useApiCache() {
   const STORAGE_KEY = 'nc-scorer-api-cache-v2';
   const DEFAULT_TTL = 30 * 60 * 1000; // 30 minutes in milliseconds
 
+  // Keys whose value is derived from another cached entry. They are held in
+  // memory but never written to sessionStorage, so the same rows are not
+  // stored twice. Not reactive: it only gates persistence.
+  const memoryOnlyKeys = new Set();
+
   // Cache state - use reactive for reactivity across components
   const cacheState = reactive({
     cache: loadFromStorage(),
@@ -107,7 +112,8 @@ export function useApiCache() {
    * @param {number} [ttl=DEFAULT_TTL] - Time to live in milliseconds
    * @returns {Object} The data with source info (fresh from API)
    */
-  function setCachedItem(cacheKey, data, ttl = DEFAULT_TTL) {
+  function setCachedItem(cacheKey, data, ttl = DEFAULT_TTL, options = {}) {
+    const { persist = true } = options;
     // Don't cache if disabled by user preference
     if (!cacheEnabled.value) return { data, source: { fromCache: false } };
 
@@ -122,8 +128,15 @@ export function useApiCache() {
       cached: cachedAt,
     };
 
-    // Persist to sessionStorage
-    saveToStorage();
+    // Entries derived from another cached entry are kept in memory only: they
+    // would otherwise store a second copy of data already persisted, and one
+    // oversized entry makes every later write fail the storage quota.
+    if (persist) {
+      memoryOnlyKeys.delete(cacheKey);
+      saveToStorage();
+    } else {
+      memoryOnlyKeys.add(cacheKey);
+    }
 
     // Return the data with source information
     return {
@@ -146,6 +159,7 @@ export function useApiCache() {
       Object.keys(cacheState.cache).forEach((key) => {
         if (key.startsWith(prefix)) {
           delete cacheState.cache[key];
+          memoryOnlyKeys.delete(key);
         }
       });
     } else {
@@ -153,6 +167,7 @@ export function useApiCache() {
       Object.keys(cacheState.cache).forEach((key) => {
         delete cacheState.cache[key];
       });
+      memoryOnlyKeys.clear();
       cacheState.hits = 0;
       cacheState.misses = 0;
       cacheState.bypassCount = 0;
@@ -166,7 +181,15 @@ export function useApiCache() {
    */
   function saveToStorage() {
     try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(cacheState.cache));
+      const persistable =
+        memoryOnlyKeys.size === 0
+          ? cacheState.cache
+          : Object.fromEntries(
+              Object.entries(cacheState.cache).filter(
+                ([key]) => !memoryOnlyKeys.has(key),
+              ),
+            );
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(persistable));
     } catch (e) {
       logService.warn('Failed to save API cache to sessionStorage', e);
     }
