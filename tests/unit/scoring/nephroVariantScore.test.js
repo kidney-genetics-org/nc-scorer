@@ -143,6 +143,38 @@ describe('Nephro Candidate Score (NCS) - Mathematical Engine', () => {
     });
   });
 
+  describe('Variable Assignment Defaults', () => {
+    const variables = variableConfig.variables;
+
+    it('fills missing gnomAD frequencies with zero like the training pipeline', () => {
+      // variant_score/training/raw/fill_missing_methods_2024-04-08.csv.gz lists
+      // gnomADe_AF and gnomADg_AF as "zero" for logReg; only CADD, SpliceAI and
+      // IMPACT use "median". An absent gnomAD record means the variant was not
+      // observed, which is a frequency of zero, not the training-set median.
+      expect(variables['colocated_variants.*.frequencies.*.gnomade']).toBe(
+        'max:gnomade_variant|default:0',
+      );
+      expect(variables['colocated_variants.*.frequencies.*.gnomadg']).toBe(
+        'max:gnomadg_variant|default:0',
+      );
+    });
+
+    it('keeps the training median as the CADD default', () => {
+      expect(variables['transcript_consequences.*.cadd_phred']).toBe(
+        'max:cadd_phred_variant|default:7.226',
+      );
+    });
+
+    it('keeps the documented consequence and impact defaults', () => {
+      expect(
+        variables['transcript_consequences.*.consequence_terms'].default,
+      ).toEqual([]);
+      expect(variables['transcript_consequences.*.impact'].default).toEqual([
+        'LOW',
+      ]);
+    });
+  });
+
   describe('Formula Config Logistic Regression Evaluation', () => {
     const formulaStr = formulaConfig.formulas.annotationLevel[0].nephro_variant_score;
 
@@ -154,9 +186,10 @@ describe('Nephro Candidate Score (NCS) - Mathematical Engine', () => {
       return fn(...values);
     }
 
+    // The defaults configured in variable_assignment_config.json.
     const defaultVariables = {
-      gnomade_variant: 1.626e-05,
-      gnomadg_variant: 5.256e-05,
+      gnomade_variant: 0,
+      gnomadg_variant: 0,
       consequence_terms_variant: ['missense_variant'],
       cadd_phred_variant: 7.226,
       impact_variant: ['LOW'],

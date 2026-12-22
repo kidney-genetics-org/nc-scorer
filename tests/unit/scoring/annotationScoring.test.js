@@ -59,6 +59,28 @@ describe('annotation scoring input shape', () => {
     expect(missing.nephro_variant_score).toBeGreaterThan(0);
   });
 
+  it('treats an absent gnomAD record as a frequency of zero', () => {
+    const transcript_consequences = [
+      {
+        consequence_terms: ['missense_variant'],
+        cadd_phred: 25,
+        impact: 'MODERATE',
+      },
+    ];
+    const [absent, explicitZero] = scoring.applyScoring(
+      [
+        { transcript_consequences },
+        {
+          transcript_consequences,
+          colocated_variants: [{ frequencies: [{ gnomade: 0, gnomadg: 0 }] }],
+        },
+      ],
+      config,
+    );
+    expect(absent.nephro_variant_score).toBe(explicitZero.nephro_variant_score);
+    expect(absent.nephro_variant_score).toBeCloseTo(0.71804478, 6);
+  });
+
   it('evaluates cleanly through variant-linker expression parser without unsafe construct errors', () => {
     const [scored] = scoring.applyScoring(
       [
