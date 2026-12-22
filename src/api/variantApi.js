@@ -66,8 +66,8 @@ export async function queryVariant(variantInput, options = {}) {
       'variantApi: Running outside component context, notifications disabled',
       error.message,
     );
-    notifyRetry = (text, attempt, errorMsg) =>
-      console.debug(`Retry ${attempt} for ${text}: ${errorMsg}`);
+    notifyRetry = (text, attempt, errorMsg, limit) =>
+      console.debug(`Retry ${attempt}/${limit} for ${text}: ${errorMsg}`);
     notifySuccess = (message) => console.debug(`Success: ${message}`);
   }
 
@@ -175,12 +175,20 @@ export async function queryVariant(variantInput, options = {}) {
     formulaConfig,
   );
 
+  // variant-linker retries each HTTP call internally (5 attempts by default).
+  // Nesting that inside retryWithBackoff multiplied a terminal failure into 20
+  // requests over ~67s, so the engine performs a single attempt and this
+  // module owns the one retry budget the user is told about.
   const combinedRequestOptions = {
+    maxRetries: 0,
     ...options.requestOptions,
     baseUrl,
     assembly,
     ...(signal ? { signal } : {}),
   };
+
+  // Keep the limit in one place so the retry notification stays truthful.
+  const maxRetries = options.maxRetries ?? 1;
 
   return retryWithBackoff(
     async () => {
@@ -290,9 +298,10 @@ export async function queryVariant(variantInput, options = {}) {
     },
     {
       retryState,
-      maxRetries: options.maxRetries ?? 3,
+      maxRetries,
       initialDelay: 500,
       maxDelay: 5000,
+      ...(signal ? { signal } : {}),
       // Custom error configuration for variant-specific behavior
       errorConfig: {
         // Define non-retryable 4xx status codes specifically for variant API
@@ -305,7 +314,7 @@ export async function queryVariant(variantInput, options = {}) {
         const notificationText = isBatchRequest
           ? 'batch variant request'
           : normalizedInput;
-        notifyRetry(notificationText, attempt, error.message);
+        notifyRetry(notificationText, attempt, error.message, maxRetries);
 
         // Call the user-provided onRetry callback if supplied
         if (onRetry) onRetry(error, attempt);

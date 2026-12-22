@@ -93,9 +93,13 @@ export const useUiStore = defineStore('ui', () => {
     notify(message, { color: 'success', timeout: 4000, ...options });
   }
   
-  function notifyRetry(variantId, attempt, error) {
-    const maxRetries = 4;
-    const message = `Retry ${attempt}/${maxRetries} for variant ${variantId}: ${error}`;
+  function notifyRetry(variantId, attempt, error, maxRetries = null) {
+    // Only claim a limit the caller actually enforces.
+    const progress =
+      Number.isFinite(maxRetries) && maxRetries > 0
+        ? `${attempt}/${maxRetries}`
+        : `${attempt}`;
+    const message = `Retry ${progress} for variant ${variantId}: ${error}`;
     notify(message, { 
       color: 'warning',
       timeout: 3000

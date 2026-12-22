@@ -289,6 +289,64 @@ describe('queryVariant', () => {
     );
   });
 
+  it('keeps a single retry budget instead of multiplying variant-linker attempts', async () => {
+    vi.useFakeTimers();
+    const notifyRetry = vi.fn();
+    useNotifications.mockReturnValue({ notifyRetry, notifySuccess: vi.fn() });
+    const error = Object.assign(new Error('Service unavailable'), {
+      response: { status: 503, headers: {} },
+    });
+    variantLinker.analyzeVariant.mockRejectedValue(error);
+    await Promise.all([
+      expect(queryVariant('1-100-A-G')).rejects.toBe(error),
+      vi.runAllTimersAsync(),
+    ]);
+    // One initial attempt plus one outer retry, with variant-linker's own
+    // retry loop disabled, bounds a terminal failure at two HTTP rounds.
+    expect(variantLinker.analyzeVariant).toHaveBeenCalledTimes(2);
+    expect(
+      variantLinker.analyzeVariant.mock.calls[0][0].requestOptions.maxRetries,
+    ).toBe(0);
+    expect(notifyRetry).toHaveBeenCalledWith(
+      '1-100-A-G',
+      1,
+      'Service unavailable',
+      1,
+    );
+  });
+
+  it('waits for the server cooldown instead of re-requesting immediately', async () => {
+    vi.useFakeTimers();
+    const error = Object.assign(new Error('Too many requests'), {
+      response: { status: 429, headers: { 'retry-after': '2' } },
+    });
+    variantLinker.analyzeVariant
+      .mockRejectedValueOnce(error)
+      .mockResolvedValueOnce({ annotationData: [] });
+    const pending = queryVariant('1-100-A-G');
+    await vi.advanceTimersByTimeAsync(500);
+    expect(variantLinker.analyzeVariant).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(variantLinker.analyzeVariant).toHaveBeenCalledTimes(2);
+    await expect(pending).resolves.toMatchObject({
+      data: { annotationData: [] },
+    });
+  });
+
+  it('stops retrying as soon as the caller aborts', async () => {
+    vi.useFakeTimers();
+    const controller = new AbortController();
+    const error = Object.assign(new Error('Service unavailable'), {
+      response: { status: 503, headers: {} },
+    });
+    variantLinker.analyzeVariant.mockRejectedValue(error);
+    const pending = queryVariant('1-100-A-G', { signal: controller.signal });
+    await vi.advanceTimersByTimeAsync(1);
+    controller.abort();
+    await expect(pending).rejects.toBe(error);
+    expect(variantLinker.analyzeVariant).toHaveBeenCalledTimes(1);
+  });
+
   it('forwards AbortSignal in requestOptions to analyzeVariant', async () => {
     const controller = new AbortController();
     await queryVariant('1-100-A-G', { signal: controller.signal });
