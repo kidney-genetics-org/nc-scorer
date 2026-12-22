@@ -695,7 +695,8 @@ describe('batch export context and progress', () => {
 
   it('keeps the completed count tied to the processed run, not to later edits', async () => {
     const wrapper = mountBatch();
-    wrapper.vm.variantsInput = '16-2090952-G-A\tDenovo\n12-88101183-T-C\tDenovo';
+    wrapper.vm.variantsInput =
+      '16-2090952-G-A\tDenovo\n12-88101183-T-C\tDenovo';
     await wrapper.vm.processVariants();
     await wrapper.vm.$nextTick();
     expect(wrapper.text()).toContain('2 of 2 completed');
@@ -720,6 +721,82 @@ describe('batch export context and progress', () => {
     expect(row).toContain('GRCh37');
     expect(row).toContain('Moderate Priority');
     expect(row).toContain('Yes');
+    wrapper.unmount();
+  });
+});
+
+describe('batch recovery behaviour', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    fetchGeneDetails.mockResolvedValue({ data: { ngs: 0.5 } });
+  });
+
+  it('retries rows five at a time after a batch rejection and advances progress', async () => {
+    const error400 = Object.assign(new Error('Reference allele mismatch'), {
+      response: { status: 400, data: { error: 'Reference allele mismatch' } },
+    });
+    const releases = [];
+    queryVariant.mockRejectedValueOnce(error400);
+    queryVariant.mockImplementation(
+      () => new Promise((resolve) => releases.push(resolve)),
+    );
+    const wrapper = mountBatch();
+    wrapper.vm.variantsInput = Array.from(
+      { length: 8 },
+      (_unused, index) => `16-209095${index}-G-A`,
+    ).join('\n');
+    const run = wrapper.vm.processVariants();
+    await flushPromises();
+
+    // Five single-variant requests run concurrently, not one at a time.
+    expect(releases.length).toBe(5);
+    const startingProgress = wrapper.vm.progress;
+    releases.splice(0).forEach((resolve) => resolve(annotation()));
+    await flushPromises();
+    expect(wrapper.vm.progress).toBeGreaterThan(startingProgress);
+
+    while (releases.length > 0) {
+      releases.splice(0).forEach((resolve) => resolve(annotation()));
+      await flushPromises();
+    }
+    await run;
+    expect(queryVariant).toHaveBeenCalledTimes(9);
+    expect(wrapper.vm.batchResults.every((row) => row.ncs !== 'N/A')).toBe(
+      true,
+    );
+    wrapper.unmount();
+  });
+
+  it('says when a different transcript version was scored', async () => {
+    queryVariant.mockResolvedValueOnce({
+      data: {
+        annotationData: [
+          {
+            input: 'NM_001009944.3:c.11935C>T',
+            variantKey: 'NM_001009944.3:c.11935C>T',
+            error:
+              'No valid VCF string found in Variant Recoder response for variant "NM_001009944.3:c.11935C>T"',
+          },
+          {
+            input: '12-88101183-T-C',
+            variantKey: '12-88101183-T-C',
+            nephro_variant_score: 0.5,
+            transcript_consequences: [{ gene_symbol: 'CEP290' }],
+          },
+        ],
+      },
+    });
+    queryVariant.mockResolvedValueOnce(annotation(0.6));
+    const wrapper = mountBatch();
+    wrapper.vm.variantsInput = 'NM_001009944.3:c.11935C>T\n12-88101183-T-C';
+    await wrapper.vm.processVariants();
+    await wrapper.vm.$nextTick();
+    const row = wrapper.vm.batchResults[0];
+    expect(row.error).toBe('');
+    expect(row.notice).toContain('NM_001009944:c.11935C>T');
+    expect(wrapper.text()).toContain('NM_001009944:c.11935C>T');
+    wrapper.vm.downloadResults('CSV');
+    expect(downloadFile.mock.calls[0][0]).toContain('NM_001009944:c.11935C>T');
     wrapper.unmount();
   });
 });

@@ -627,4 +627,21 @@ describe('ScoringView View (ScoringView.vue)', () => {
       wrapper.unmount();
     });
   });
+
+  it.each(['N/A', 'NA', '  '])(
+    'treats the placeholder gene symbol %s as unresolved instead of a gene',
+    async (symbol) => {
+      const wrapper = mountScoring();
+      wrapper.vm.handleVariantScoreUpdate({
+        score: 0.4,
+        geneSummary: { gene_symbol: symbol },
+      });
+      await wrapper.vm.$nextTick();
+      expect(wrapper.vm.geneSymbol).toBe('');
+      expect(wrapper.text()).toContain('No gene could be resolved');
+      expect(wrapper.text()).not.toContain('Gene score is unavailable');
+      expect(wrapper.findComponent({ name: 'GeneCard' }).exists()).toBe(false);
+      wrapper.unmount();
+    },
+  );
 });

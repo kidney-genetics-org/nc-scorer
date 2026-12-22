@@ -381,7 +381,12 @@ export default {
       if (Array.isArray(sym)) {
         sym = sym[0];
       }
-      return typeof sym === 'string' ? sym.trim() : '';
+      const resolved = typeof sym === 'string' ? sym.trim() : '';
+      // An unannotated or intergenic variant reports the placeholder "N/A".
+      // Treating it as a symbol made the app request a gene literally named
+      // N/A and report "Gene score is unavailable" instead of saying that no
+      // gene could be resolved.
+      return /^n\/?a$/i.test(resolved) ? '' : resolved;
     });
 
     // Use the reactive state value directly for gene score

@@ -417,6 +417,30 @@ const inheritanceLabelList = INHERITANCE_LABELS.join(', ');
 const noSegregationPatternList = noSegregationPatterns.join(', ');
 
 const MAX_VARIANTS = 200;
+/** Requests run in parallel against the annotation and gene services. */
+const CONCURRENCY_LIMIT = 5;
+
+/**
+ * Run an async worker over items with a bounded number of requests in flight.
+ *
+ * @param {Array} items - Work items, processed in order as workers free up.
+ * @param {Function} worker - Receives (item, index); must handle its own errors.
+ * @param {number} [limit=CONCURRENCY_LIMIT] - Maximum concurrent workers.
+ * @returns {Promise<void>} Resolves when every item has been processed.
+ */
+async function runWithConcurrency(items, worker, limit = CONCURRENCY_LIMIT) {
+  let next = 0;
+  const runners = Array.from(
+    { length: Math.min(limit, items.length) },
+    async () => {
+      while (next < items.length) {
+        const index = next++;
+        await worker(items[index], index);
+      }
+    },
+  );
+  await Promise.all(runners);
+}
 
 // Component State
 const variantsInput = ref('');
@@ -751,7 +775,11 @@ async function processVariants() {
         batchError.response?.status === 400 ||
         /mismatch|unresolved|transcript|reference/i.test(batchError.message);
       if (isInputRejection && validRows.length > 1) {
-        for (const row of validRows) {
+        // Re-query rows through the same bounded pool the gene fetches use,
+        // and report progress as rows finish: one request at a time left the
+        // bar frozen at 25% for minutes on a large batch.
+        let finished = 0;
+        await runWithConcurrency(validRows, async (row) => {
           if (signal.aborted || run !== activeRun) return;
           try {
             const singleResult = await queryVariant(row.normalizedVariant, {
@@ -772,8 +800,16 @@ async function processVariants() {
                 ? srvErr
                 : singleErr.message || 'Annotation failed';
             row.status = 'failed';
+          } finally {
+            finished += 1;
+            if (run === activeRun && !signal.aborted) {
+              progress.value =
+                25 + Math.round((25 * finished) / validRows.length);
+              processingStatus.value = `Annotating variants individually: ${finished} of ${validRows.length}.`;
+            }
           }
-        }
+        });
+        if (signal.aborted || run !== activeRun) return;
       } else {
         throw batchError;
       }
@@ -860,6 +896,11 @@ async function processVariants() {
           const fbAnno = fbData?.annotationData?.[0] || fbData;
           row.error = '';
           assignAnnotationToRow(row, fbAnno);
+          if (!row.error) {
+            // The submitted transcript version could not be resolved, so a
+            // different version of that transcript was annotated; say so.
+            row.notice = `Scored as ${unversioned}: the submitted transcript version could not be resolved, so the current version of that transcript was annotated.`;
+          }
         } catch {
           // Keep original error if fallback also fails
         }
@@ -879,25 +920,18 @@ async function processVariants() {
       processingStatus.value = `Loading gene evidence for ${uniqueGenes.length} gene${uniqueGenes.length === 1 ? '' : 's'}.`;
       progress.value = 75;
 
-      const CONCURRENCY_LIMIT = 5;
-      for (let i = 0; i < uniqueGenes.length; i += CONCURRENCY_LIMIT) {
+      await runWithConcurrency(uniqueGenes, async (sym) => {
         if (signal.aborted || run !== activeRun) return;
-        const chunk = uniqueGenes.slice(i, i + CONCURRENCY_LIMIT);
-        await Promise.all(
-          chunk.map(async (sym) => {
-            if (!geneResults.has(sym)) {
-              try {
-                const res = await fetchGeneDetails(sym, { skipCache: true });
-                geneResults.set(sym, res);
-              } catch (err) {
-                geneResults.set(sym, {
-                  error: err.message || 'Failed to fetch gene details',
-                });
-              }
-            }
-          }),
-        );
-      }
+        if (geneResults.has(sym)) return;
+        try {
+          const res = await fetchGeneDetails(sym, { skipCache: true });
+          geneResults.set(sym, res);
+        } catch (err) {
+          geneResults.set(sym, {
+            error: err.message || 'Failed to fetch gene details',
+          });
+        }
+      });
       if (signal.aborted || run !== activeRun) return;
     }
 
