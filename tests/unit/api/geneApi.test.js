@@ -158,6 +158,7 @@ describe('fetchGeneDetails', () => {
     await fetchGeneDetails(' pkd1 ');
     expect(axios.get).toHaveBeenCalledWith(
       `${geneApiConfig.geneDetailsBaseUrl}PKD1.json`,
+      expect.objectContaining({ timeout: 15000 }),
     );
   });
 
@@ -166,6 +167,7 @@ describe('fetchGeneDetails', () => {
     await fetchGeneDetails('../other?x=y#fragment');
     expect(axios.get).toHaveBeenCalledWith(
       `${geneApiConfig.geneDetailsBaseUrl}..%2FOTHER%3FX%3DY%23FRAGMENT.json`,
+      expect.objectContaining({ timeout: 15000 }),
     );
   });
 

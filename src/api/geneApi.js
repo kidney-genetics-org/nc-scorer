@@ -9,7 +9,7 @@ const pendingGeneRequests = new Map();
 function requestGene(url) {
   if (!pendingGeneRequests.has(url)) {
     const pending = axios
-      .get(url)
+      .get(url, { timeout: 15000 })
       .finally(() => pendingGeneRequests.delete(url));
     pendingGeneRequests.set(url, pending);
   }
@@ -22,7 +22,9 @@ function requestGene(url) {
  */
 export async function fetchSymbolsIndex() {
   return retryWithBackoff(async () => {
-    const response = await axios.get(geneApiConfig.symbolsIndexUrl);
+    const response = await axios.get(geneApiConfig.symbolsIndexUrl, {
+      timeout: 15000,
+    });
     return response.data;
   });
 }
@@ -33,7 +35,9 @@ export async function fetchSymbolsIndex() {
  */
 export async function fetchHgncIndex() {
   return retryWithBackoff(async () => {
-    const response = await axios.get(geneApiConfig.hgncIndexUrl);
+    const response = await axios.get(geneApiConfig.hgncIndexUrl, {
+      timeout: 15000,
+    });
     return response.data;
   });
 }
@@ -160,7 +164,9 @@ export async function fetchAllGeneScores(options = {}) {
   return retryWithBackoff(
     async () => {
       // Fetch the gene info summary file
-      const response = await axios.get(geneApiConfig.geneInfoSummaryUrl);
+      const response = await axios.get(geneApiConfig.geneInfoSummaryUrl, {
+        timeout: 15000,
+      });
       const result = response.data;
 
       // Store successful result in cache and get response with source info
