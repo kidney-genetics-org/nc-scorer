@@ -62,7 +62,7 @@ function computeVariantScore(
 }
 
 /**
- * Calculates the final inheritance score from a pattern and segregation value.
+ * Calculates the final inheritance score from a pattern and segregation p-value.
  * This is extracted from InheritanceCard.vue for reuse in batch processing.
  *
  * Implements penalty for missing segregation data when it's expected:
@@ -70,14 +70,25 @@ function computeVariantScore(
  *   the final score is penalized by multiplying with missingSegregationPenalty
  * - This reflects increased uncertainty when expected evidence is not provided
  *
+ * Patterns listed in `noSegregationPatterns` carry no segregation information,
+ * so any supplied p-value is ignored and no missing-data penalty applies.
+ *
  * @param {string} inheritance - Inheritance pattern (e.g., 'Denovo', 'Inherited dominant')
- * @param {string|number|null} segregation - Segregation probability value, or null if missing
+ * @param {string|number|null} segregation - Segregation p-value, or null if missing
  * @returns {number} - Final inheritance score (0-1 range)
  */
 export function calculateInheritanceScore(inheritance, segregation) {
   const baseScore = Object.hasOwn(baseScores, inheritance)
     ? baseScores[inheritance]
     : 0.1;
+
+  // De novo, unknown and unphased compound heterozygous cases produce no
+  // informative meioses, so segregation analysis is not available for them.
+  // The pattern alone determines the score: a supplied p-value is ignored and
+  // the missing-evidence penalty does not apply.
+  if (noSegregationPatterns.includes(inheritance)) {
+    return baseScore;
+  }
 
   // Determine if segregation data was missing (null) or provided
   const isSegregationMissing =
@@ -90,8 +101,7 @@ export function calculateInheritanceScore(inheritance, segregation) {
   const pValueForCalculation = isSegregationMissing ? 1.0 : Number(segregation);
 
   // Check if a penalty should be applied for this inheritance type
-  const penaltyShouldApply =
-    !noSegregationPatterns.includes(inheritance) && isSegregationMissing;
+  const penaltyShouldApply = isSegregationMissing;
 
   // Calculate the raw score
   const rawScore = computeVariantScore(

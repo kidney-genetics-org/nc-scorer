@@ -94,6 +94,35 @@ it.each([
 );
 
 it.each([
+  ['Denovo', 0.95],
+  ['Unknown', 0.1],
+  ['Compound heterozygous (suspected)', 0.4],
+])(
+  'reports that a supplied segregation value was ignored for %s',
+  (inheritance, score) => {
+    const wrapper = mountWithPlugins(InheritanceCard, {
+      props: { inheritance, segregation: '0.001' },
+    });
+    expect(wrapper.vm.finalScore).toBeCloseTo(score);
+    expect(wrapper.text()).toContain('The supplied value was ignored');
+    expect(wrapper.text()).not.toContain('Score penalized');
+    expect(
+      wrapper.emitted('inheritance-score-updated')[0][0].score,
+    ).toBeCloseTo(score);
+    wrapper.unmount();
+  },
+);
+
+it('keeps the ignored note hidden when no segregation value is supplied', () => {
+  const wrapper = mountWithPlugins(InheritanceCard, {
+    props: { inheritance: 'Denovo', segregation: '' },
+  });
+  expect(wrapper.text()).not.toContain('The supplied value was ignored');
+  expect(wrapper.vm.finalScore).toBeCloseTo(0.95);
+  wrapper.unmount();
+});
+
+it.each([
   ['Inherited dominant', null, 0.32, true],
   ['Unknown', null, 0.1, false],
   ['Unrecognized', 1, 0.1, false],
