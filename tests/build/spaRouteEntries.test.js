@@ -43,7 +43,11 @@ describe('sitemap configuration', () => {
       path.join(repoRoot, 'vite.config.js'),
       'utf8',
     );
-    expect(source).toContain('dynamicRoutes: STATIC_ROUTES');
+    // Gene routes are appended to the static ones; see genePageEntries.test.js
+    // for the check that the emitted entry points and the sitemap agree.
+    expect(source).toContain(
+      'dynamicRoutes: [...STATIC_ROUTES, ...geneRoutes]',
+    );
     expect(source).not.toMatch(/^\s*urls:/m);
     expect(source).toContain('generateRobotsTxt: false');
     expect(source).toContain("exclude: ['/404', '/stats']");
