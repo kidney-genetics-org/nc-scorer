@@ -9,6 +9,7 @@ The Variant API module (`src/api/variantApi.js`) provides variant analysis using
 Analyzes genetic variants with comprehensive annotations.
 
 **Parameters:**
+
 - `variantInput` (string|string[], required) - Single variant or array (max 200)
 - `options` (Object, optional)
   - `recoderOptions` (Object) - Variant Recoder options
@@ -25,10 +26,12 @@ Analyzes genetic variants with comprehensive annotations.
   - `apiCache` (Object) - API cache instance
 
 **Returns:** `Promise<Object|string>`
+
 - JSON format: Object with `data` and `source`
 - Other formats: String representation
 
 **Usage:**
+
 ```javascript
 import { queryVariant } from '@/api/variantApi';
 import { useApiCache } from '@/composables/useApiCache';
@@ -39,28 +42,27 @@ const apiCache = useApiCache();
 const result = await queryVariant('NM_001009944.3:c.11798G>A', {
   apiCache,
   assembly: 'GRCh38',
-  output: 'JSON'
+  output: 'JSON',
 });
 
 // Batch processing
-const variants = [
-  'chr16:2138253:G:A',
-  'rs121913240'
-];
+const variants = ['chr16:2138253:G:A', 'rs121913240'];
 const results = await queryVariant(variants, {
   output: 'CSV',
-  skipCache: true  // Cache disabled for batch
+  skipCache: true, // Cache disabled for batch
 });
 ```
 
 ## Supported Formats
 
 ### Input Formats
+
 - **HGVS**: `NM_001009944.3:c.11798G>A`
 - **VCF**: `chr16:2138253:G:A`
 - **rsID**: `rs121913240`
 
 ### Output Formats
+
 - **JSON**: Structured data with annotations
 - **CSV/TSV**: Spreadsheet-compatible
 - **VCF**: Standard variant call format
@@ -68,6 +70,7 @@ const results = await queryVariant(variants, {
 ## Error Handling
 
 ### Non-retryable Errors
+
 - 400: Bad Request
 - 401: Unauthorized
 - 403: Forbidden
@@ -75,6 +78,7 @@ const results = await queryVariant(variants, {
 - 422: Unprocessable Entity
 
 ### Retryable Errors
+
 - 429: Too Many Requests
 - 500+: Server errors
 

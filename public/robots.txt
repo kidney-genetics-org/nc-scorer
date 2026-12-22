@@ -1,43 +1,34 @@
 # robots.txt for NC-Scorer
 # https://nc-scorer.kidney-genetics.org
+#
+# One group per user-agent: a crawler obeys only the most specific group that
+# matches it, so every directive for "*" belongs in the single "*" group below.
 
-# Allow all search engines
 User-agent: *
 Allow: /
-
-# Specific directives for major search engines
-User-agent: Googlebot
-Allow: /
-Crawl-delay: 0
-
-User-agent: Bingbot
-Allow: /
-Crawl-delay: 5
-
-# Disallow API endpoints from crawling
-User-agent: *
+Allow: /manifest.json
 Disallow: /ensembl/
 Disallow: /ensembl_grch37/
 Disallow: /api/
-
-# Disallow assets and build files
-User-agent: *
 Disallow: /assets/*.js
 Disallow: /assets/*.css
 Disallow: /assets/*.map
-Disallow: *.json$
+Disallow: /*.json$
+Crawl-delay: 10
 
-# Allow specific JSON files that are important for SEO
+User-agent: Bingbot
+Allow: /
 Allow: /manifest.json
-Allow: /sitemap.json
+Disallow: /ensembl/
+Disallow: /ensembl_grch37/
+Disallow: /api/
+Disallow: /assets/*.js
+Disallow: /assets/*.css
+Disallow: /assets/*.map
+Disallow: /*.json$
+Crawl-delay: 5
 
-# Sitemap location
 Sitemap: https://nc-scorer.kidney-genetics.org/sitemap.xml
 
-# Security.txt location (RFC 9116)
-# https://securitytxt.org/
-Security.txt: https://nc-scorer.kidney-genetics.org/.well-known/security.txt
-
-# Default crawl delay for other bots
-User-agent: *
-Crawl-delay: 10
+# Security policy (RFC 9116) is published at
+# https://nc-scorer.kidney-genetics.org/.well-known/security.txt

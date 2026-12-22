@@ -1,5 +1,4 @@
 import { defineConfig } from 'vitepress';
-import { fileURLToPath } from 'url';
 
 export default defineConfig({
   base: '/docs/',
@@ -150,7 +149,10 @@ export default defineConfig({
     },
 
     socialLinks: [
-      { icon: 'github', link: 'https://github.com/kidney-genetics-org/nc-scorer' },
+      {
+        icon: 'github',
+        link: 'https://github.com/kidney-genetics-org/nc-scorer',
+      },
       { icon: 'twitter', link: 'https://twitter.com/kidney_genetics' },
     ],
 

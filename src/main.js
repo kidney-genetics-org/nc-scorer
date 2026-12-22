@@ -69,16 +69,118 @@ app.use(router);
 app.use(pinia);
 app.use(head);
 
+// A deploy replaces the content-hashed chunks, so a tab that was opened before
+// it asks for a chunk that now 404s. Vue Router swallows the rejection, which
+// left navigation dead with nothing but a console error.
+const CHUNK_RELOAD_KEY = 'nc-scorer:chunk-reload';
+const LOAD_FAILURE_MESSAGE =
+  'This page could not load. Refresh the page or choose another page from the navigation.';
+
+/**
+ * Identify a failed dynamic import of an application chunk.
+ * @param {unknown} error Error thrown by the router or by a module preload.
+ * @returns {boolean} True when the failure is a missing/stale chunk.
+ */
+function isChunkLoadError(error) {
+  const message = String(error?.message ?? error ?? '');
+  return (
+    /dynamically imported module/i.test(message) ||
+    /Importing a module script failed/i.test(message) ||
+    /error loading dynamically imported module/i.test(message) ||
+    /ChunkLoadError/i.test(error?.name ?? '')
+  );
+}
+
+function readReloadGuard() {
+  try {
+    return window.sessionStorage.getItem(CHUNK_RELOAD_KEY);
+  } catch {
+    // Storage can be denied; treat it as "already tried" so we never loop.
+    return 'storage-unavailable';
+  }
+}
+
+function writeReloadGuard(value) {
+  try {
+    if (value === null) window.sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+    else window.sessionStorage.setItem(CHUNK_RELOAD_KEY, value);
+  } catch {
+    // Nothing to do: the guard above already fails closed.
+  }
+}
+
+let reloading = false;
+
+function notifyLoadFailure() {
+  useUiStore(pinia).notifyError(LOAD_FAILURE_MESSAGE);
+}
+
+/**
+ * Reload once onto the requested path so the browser fetches the new manifest.
+ * A second failure for the same path shows a message instead of looping.
+ * @param {unknown} error The load failure.
+ * @param {string} targetPath Path the user was trying to reach.
+ * @returns {boolean} True when a reload was triggered.
+ */
+function recoverFromChunkError(error, targetPath) {
+  // A reload is already in flight; a failed navigation can report more than
+  // once, and the user should not be interrupted on the way out.
+  if (reloading) return true;
+  if (!isChunkLoadError(error)) return false;
+  // A second failure for the same path means the chunk is really gone, not
+  // stale: stop here rather than reloading forever.
+  if (readReloadGuard() === targetPath) return false;
+  writeReloadGuard(targetPath);
+  try {
+    window.location.assign(targetPath);
+    reloading = true;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Reloading before the shell is mounted cannot help: the document was just
+// fetched, so its chunk map is already current and a missing chunk stays
+// missing. Only in-tab navigations after boot can be hitting a stale manifest.
+let mounted = false;
+
+router.onError((error, to) => {
+  const target = to?.fullPath || window.location.pathname;
+  if (mounted && recoverFromChunkError(error, target)) return;
+  notifyLoadFailure();
+});
+
+// A completed navigation proves the chunks for this deploy are reachable.
+router.afterEach(() => writeReloadGuard(null));
+
+// Vite raises this when a <link rel="modulepreload"> for a replaced chunk 404s.
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault?.();
+  if (!mounted) return;
+  const target = window.location.pathname + window.location.search;
+  if (!recoverFromChunkError(event.payload, target)) notifyLoadFailure();
+});
+
+// Anything that escapes a component still has to reach the user instead of
+// leaving the page silently stuck.
+app.config.errorHandler = (error) => {
+  console.error('[nc-scorer] Unhandled application error', error);
+  if (mounted && recoverFromChunkError(error, window.location.pathname)) return;
+  notifyLoadFailure();
+};
+
 // Resolve the initial route before showing the shell so the footer does not
 // jump out of the viewport when the first lazy page arrives.
 router
   .isReady()
   .catch(() => {
-    useUiStore(pinia).notifyError(
-      'This page could not load. Refresh the page or choose another page from the navigation.',
-    );
+    notifyLoadFailure();
   })
-  .then(() => app.mount('#app'));
+  .then(() => {
+    app.mount('#app');
+    mounted = true;
+  });
 
 // Performance monitoring (only in development)
 if (import.meta.env.DEV && ENABLE_PERFORMANCE_HINTS) {

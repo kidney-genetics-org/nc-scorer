@@ -1,5 +1,4 @@
 // tests/unit/composables/useApiCache.test.js
-/* global window, sessionStorage */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createApp, ref } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';

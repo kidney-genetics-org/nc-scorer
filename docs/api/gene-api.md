@@ -9,11 +9,13 @@ The Gene API module (`src/api/geneApi.js`) provides functions for fetching gene-
 Fetches gene symbol and HGNC indices for search functionality.
 
 **Parameters:**
+
 - `options` (Object, optional)
   - `skipCache` (boolean) - Bypass cache if true
   - `apiCache` (Object) - API cache instance
 
 **Returns:** `Promise<Object>`
+
 ```javascript
 {
   symbolsIndex: string[],      // Array of gene symbols
@@ -28,6 +30,7 @@ Fetches gene symbol and HGNC indices for search functionality.
 ```
 
 **Usage:**
+
 ```javascript
 import { fetchGeneSearchIndices } from '@/api/geneApi';
 import { useApiCache } from '@/composables/useApiCache';
@@ -41,6 +44,7 @@ const indices = await fetchGeneSearchIndices({ apiCache });
 Fetches comprehensive gene scores for all genes.
 
 **Parameters:**
+
 - `options` (Object, optional)
   - `retryState` (Object) - Retry tracking state
   - `onRetry` (Function) - Callback: `(error, attempt) => void`
@@ -50,6 +54,7 @@ Fetches comprehensive gene scores for all genes.
   - `apiCache` (Object) - API cache instance
 
 **Returns:** `Promise<Object>`
+
 ```javascript
 {
   data: Object,          // Gene scores data
@@ -65,10 +70,12 @@ Fetches comprehensive gene scores for all genes.
 Fetches detailed information for a specific gene.
 
 **Parameters:**
+
 - `symbol` (string, required) - Gene symbol
 - `options` (Object, optional) - Same as `fetchAllGeneScores`
 
 **Returns:** `Promise<Object>`
+
 ```javascript
 {
   data: Object,          // Gene details
@@ -83,12 +90,15 @@ Fetches detailed information for a specific gene.
 ## Configuration
 
 ### Cache TTL Defaults
+
 - Search indices: 24 hours
 - Gene scores: 12 hours
 - Gene details: 30 minutes
 
 ### Retry Configuration
+
 All functions use exponential backoff with:
+
 - Max attempts: 3
 - Initial delay: 1000ms
 - Max delay: 10000ms

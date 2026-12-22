@@ -11,6 +11,7 @@ Thank you for considering contributing to NC-Scorer!
 ## Development Workflow
 
 ### Setup
+
 ```bash
 git clone https://github.com/YOUR-USERNAME/nc-scorer.git
 cd nc-scorer
@@ -21,6 +22,7 @@ npm run dev
 ### Making Changes
 
 1. Create a descriptive branch:
+
    ```bash
    git checkout -b 123-fix-scoring-bug
    ```
@@ -37,6 +39,7 @@ npm run dev
 ### Submitting a Pull Request
 
 1. Update your branch:
+
    ```bash
    git checkout main
    git pull upstream main
@@ -45,6 +48,7 @@ npm run dev
    ```
 
 2. Push your changes:
+
    ```bash
    git push origin your-branch
    ```

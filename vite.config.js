@@ -16,10 +16,18 @@ import { vuetifyMotionPlugin } from './scripts/vuetify-motion.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+/**
+ * Public, indexable application routes with a static path.
+ *
+ * GitHub Pages performs no SPA rewrite, so each one needs its own HTML entry
+ * point (see the `spa-route-entries` plugin) and the sitemap must list exactly
+ * these URLs. Parameterised routes (/symbols/:symbol, /variant/:variantInput,
+ * /scoring/...) cannot be pre-rendered and stay out of both lists.
+ */
+const STATIC_ROUTES = ['/', '/genes', '/batch', '/about', '/methodology'];
+
 // https://vitejs.dev/config/
 export default defineConfig(async ({ mode }) => {
-  const isProd = mode === 'production';
-
   // Dynamic import for the sitemap plugin (ESM module)
   const { default: VitePluginSitemap } = await import('vite-plugin-sitemap');
 
@@ -34,48 +42,74 @@ export default defineConfig(async ({ mode }) => {
         // Disable Vuetify's built-in sass handling to avoid sass-embedded issues
         styles: false,
       }), // Enable Vuetify component auto-import
-      // Add bundle visualizer in build mode
-      visualizer({
-        open: false,
-        gzipSize: true,
-        brotliSize: true,
-        filename: 'dist/stats.html',
-      }),
+      // Bundle visualizer. Opt-in only: the 577 kB report used to be written
+      // to dist/stats.html and was published to the live site.
+      ...(process.env.BUNDLE_REPORT
+        ? [
+            visualizer({
+              open: false,
+              gzipSize: true,
+              brotliSize: true,
+              filename: 'dist/stats.html',
+            }),
+          ]
+        : []),
       VitePluginSitemap({
         hostname: 'https://nc-scorer.kidney-genetics.org',
-        lastmod: new Date().toISOString(),
-        changefreq: 'weekly',
-        // Generate dynamic routes from gene database
-        urls: async () => {
-          if (isProd) {
-            try {
-              const { generateSitemapRoutes } = await import(
-                './scripts/generate-sitemap-routes.js'
-              );
-              return generateSitemapRoutes();
-            } catch (error) {
-              console.warn(
-                'Could not generate dynamic sitemap routes:',
-                error.message,
-              );
-            }
-          }
-          // Fallback routes for development or if generation fails
-          return [
-            { url: '/', changefreq: 'weekly', priority: 1.0 },
-            { url: '/genes', changefreq: 'weekly', priority: 0.8 },
-            { url: '/batch', changefreq: 'weekly', priority: 0.8 },
-            { url: '/about', changefreq: 'monthly', priority: 0.7 },
-            { url: '/methodology', changefreq: 'monthly', priority: 0.7 },
-            { url: '/search', changefreq: 'daily', priority: 0.9 },
-          ];
+        lastmod: new Date(),
+        changefreq: {
+          '/': 'weekly',
+          '/genes': 'weekly',
+          '/batch': 'weekly',
+          '*': 'monthly',
         },
+        priority: {
+          '/': 1.0,
+          '/genes': 0.8,
+          '/batch': 0.8,
+          '*': 0.7,
+        },
+        // vite-plugin-sitemap has no `urls` option: the previous callback was
+        // ignored and the plugin globbed dist/**/*.html instead, which produced
+        // a sitemap of exactly "/" and "/stats".
+        dynamicRoutes: STATIC_ROUTES,
+        // Routes come from dynamicRoutes alone. Globbing HTML files would also
+        // pick up the per-route entry points below and emit duplicate URLs.
+        extensions: [],
+        exclude: ['/404', '/stats'],
+        // public/robots.txt is the source of truth. The plugin's default
+        // overwrote it in dist with an 82-byte stub.
+        generateRobotsTxt: false,
       }),
       {
         name: 'copy-cname',
         writeBundle() {
           if (fs.existsSync('CNAME')) {
             fs.copyFileSync('CNAME', path.join('dist', 'CNAME'));
+          }
+        },
+      },
+      {
+        name: 'spa-route-entries',
+        // GitHub Pages serves /genes from genes.html and has no SPA rewrite,
+        // so every static route needs its own copy of the built index.html.
+        // Without them the deep links render (via 404.html) but answer HTTP 404.
+        writeBundle(outputOptions) {
+          const outDir = outputOptions.dir
+            ? path.resolve(outputOptions.dir)
+            : path.resolve(__dirname, 'dist');
+          const indexPath = path.join(outDir, 'index.html');
+          if (!fs.existsSync(indexPath)) return;
+          const html = fs.readFileSync(indexPath);
+          const entries = [
+            ...STATIC_ROUTES.filter((route) => route !== '/').map((route) =>
+              route.replace(/^\//, ''),
+            ),
+            // SPA fallback for parameterised routes and unknown URLs.
+            '404',
+          ];
+          for (const entry of entries) {
+            fs.writeFileSync(path.join(outDir, `${entry}.html`), html);
           }
         },
       },

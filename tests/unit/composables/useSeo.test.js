@@ -16,20 +16,47 @@ vi.mock('@unhead/vue', () => ({
   useHead: (meta) => mockUseHead(meta),
 }));
 
-const mockRoute = {
-  name: 'gene',
-  path: '/gene/PKD1',
-  params: { gene: 'PKD1', variant: 'chr16-2138714-C-T' },
-  query: {},
-};
+// Use the real router so the composable is exercised against the route names
+// and parameters the application actually ships (`GeneView` + `:symbol`,
+// `VariantView` + `:variantInput`), not invented ones.
+const { appRouter } = await vi.hoisted(async () => ({
+  appRouter: (await import('@/router/index.js')).default,
+}));
+
+let currentRoute = appRouter.resolve('/symbols/PKD1');
 
 vi.mock('vue-router', () => ({
-  useRoute: () => mockRoute,
+  useRoute: () => currentRoute,
 }));
 
 describe('SEO Composable (useSeo.js)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    currentRoute = appRouter.resolve('/symbols/PKD1');
+  });
+
+  describe('real route integration', () => {
+    it('uses the gene route metadata for /symbols/:symbol', () => {
+      const { metaTags } = useSeo();
+      expect(metaTags.value.title).toBe('PKD1 Gene Analysis | NC-Scorer');
+      expect(metaTags.value.link[0].href).toBe(
+        'https://nc-scorer.kidney-genetics.org/symbols/PKD1',
+      );
+    });
+
+    it('uses the batch route metadata for /batch', () => {
+      currentRoute = appRouter.resolve('/batch');
+      const { metaTags } = useSeo();
+      expect(metaTags.value.title).toBe('Batch Variant Processing | NC-Scorer');
+    });
+
+    it('marks unknown URLs noindex', () => {
+      currentRoute = appRouter.resolve('/no-such-page');
+      const { metaTags } = useSeo();
+      expect(
+        metaTags.value.meta.find((tag) => tag.name === 'robots').content,
+      ).toBe('noindex, follow');
+    });
   });
 
   describe('useSeo base composable', () => {
@@ -99,7 +126,7 @@ describe('SEO Composable (useSeo.js)', () => {
             name: 'description',
             content: expect.stringContaining('PKD1 (Polycystin 1) variants'),
           }),
-        ])
+        ]),
       );
     });
 
@@ -111,7 +138,9 @@ describe('SEO Composable (useSeo.js)', () => {
       };
 
       const { metaTags } = useGenePageSeo(() => geneState);
-      expect(metaTags.value.title).toBe('COL4A5 - Collagen Type IV Alpha 5 | NC-Scorer');
+      expect(metaTags.value.title).toBe(
+        'COL4A5 - Collagen Type IV Alpha 5 | NC-Scorer',
+      );
     });
   });
 
@@ -126,22 +155,36 @@ describe('SEO Composable (useSeo.js)', () => {
 
       const { metaTags } = useVariantPageSeo(variantData);
 
-      expect(metaTags.value.title).toBe('rs12345 in PKD1 - Variant Analysis | NC-Scorer');
+      expect(metaTags.value.title).toBe(
+        'rs12345 in PKD1 - Variant Analysis | NC-Scorer',
+      );
       expect(metaTags.value.meta).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
             name: 'description',
-            content: expect.stringContaining('Analysis of PKD1 variant rs12345'),
+            content: expect.stringContaining(
+              'Analysis of PKD1 variant rs12345',
+            ),
           }),
-        ])
+        ]),
       );
     });
 
-    it('falls back to route params when variant fields are missing', () => {
+    it('falls back to the real :variantInput route parameter', () => {
+      currentRoute = appRouter.resolve('/variant/1-55051215-G-GA');
       const variantData = ref({});
       const { metaTags } = useVariantPageSeo(variantData);
 
-      expect(metaTags.value.title).toContain('PKD1');
+      expect(metaTags.value.title).toContain('1-55051215-G-GA');
+    });
+
+    it('falls back to the real :symbol route parameter for the gene name', () => {
+      const variantData = ref({ id: 'rs12345' });
+      const { metaTags } = useVariantPageSeo(variantData);
+
+      expect(metaTags.value.title).toBe(
+        'rs12345 in PKD1 - Variant Analysis | NC-Scorer',
+      );
     });
   });
 
@@ -150,7 +193,9 @@ describe('SEO Composable (useSeo.js)', () => {
       const batchData = ref([]);
       const { metaTags } = useBatchPageSeo(batchData);
 
-      expect(metaTags.value.title).toBe('Batch Variant Processing - Upload Your Data | NC-Scorer');
+      expect(metaTags.value.title).toBe(
+        'Batch Variant Processing - Upload Your Data | NC-Scorer',
+      );
     });
 
     it('dynamically switches title and description when batchData is populated', () => {
@@ -163,7 +208,9 @@ describe('SEO Composable (useSeo.js)', () => {
         { variant: 'var3' },
       ];
 
-      expect(metaTags.value.title).toBe('Processing 3 Variants | NC-Scorer Batch Analysis');
+      expect(metaTags.value.title).toBe(
+        'Processing 3 Variants | NC-Scorer Batch Analysis',
+      );
     });
   });
 });

@@ -8,13 +8,11 @@ import {
 } from '@/utils/scoringUtils.js';
 import {
   baseScores,
-  scoringParameters,
   noSegregationPatterns,
   missingSegregationPenalty,
 } from '@/config/inheritanceConfig.js';
 import { scoreInterpretationConfig } from '@/config/scoreInterpretationConfig.js';
 import formulaConfig from '@/config/scoring/nephro_variant_score/formula_config.json';
-import variableConfig from '@/config/scoring/nephro_variant_score/variable_assignment_config.json';
 
 describe('Nephro Candidate Score (NCS) - Mathematical Engine', () => {
   describe('calculateNCS', () => {
@@ -208,7 +206,6 @@ describe('Nephro Candidate Score (NCS) - Mathematical Engine', () => {
     function evaluateFormula(variables) {
       const keys = Object.keys(variables);
       const values = Object.values(variables);
-      // eslint-disable-next-line no-new-func
       const fn = new Function(...keys, `return ${formulaStr}`);
       return fn(...values);
     }
