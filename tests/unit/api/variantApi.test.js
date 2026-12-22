@@ -300,9 +300,12 @@ describe('queryVariant', () => {
       expect(queryVariant('1-100-A-G')).rejects.toBe(error),
       vi.runAllTimersAsync(),
     ]);
-    // One initial attempt plus one outer retry, with variant-linker's own
-    // retry loop disabled, bounds a terminal failure at two HTTP rounds.
-    expect(variantLinker.analyzeVariant).toHaveBeenCalledTimes(2);
+    // One initial attempt plus two outer retries, with variant-linker's own
+    // retry loop disabled, bounds a terminal failure at three HTTP rounds.
+    // Two is deliberate: Ensembl returning 503 twice in a row under load is
+    // ordinary, so a single retry failed requests that used to succeed. The
+    // old nested layers made 20 requests over 67.6 s for the same failure.
+    expect(variantLinker.analyzeVariant).toHaveBeenCalledTimes(3);
     expect(
       variantLinker.analyzeVariant.mock.calls[0][0].requestOptions.maxRetries,
     ).toBe(0);
@@ -310,7 +313,7 @@ describe('queryVariant', () => {
       '1-100-A-G',
       1,
       'Service unavailable',
-      1,
+      2,
     );
   });
 

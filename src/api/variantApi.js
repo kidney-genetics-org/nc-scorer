@@ -188,7 +188,10 @@ export async function queryVariant(variantInput, options = {}) {
   };
 
   // Keep the limit in one place so the retry notification stays truthful.
-  const maxRetries = options.maxRetries ?? 1;
+  // Three attempts: Ensembl returning 503 twice in a row under load is
+  // ordinary, and one retry turned that into a user-visible failure. Worst
+  // case is ~1.5 s of backoff, against 67.6 s for the old nested layers.
+  const maxRetries = options.maxRetries ?? 2;
 
   return retryWithBackoff(
     async () => {
