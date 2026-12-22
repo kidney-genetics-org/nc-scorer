@@ -71,6 +71,22 @@ describe('Release version drift', () => {
     expect(gitPlugin?.[1]?.assets).toContain('package-lock.json');
     expect(gitPlugin?.[1]?.assets).toContain('CITATION.cff');
   });
+
+  it('commits every file the version sync rewrites', () => {
+    // sync-citation-version.js rewrites these two docs during the release, but
+    // they were absent from the asset list, so the rewrite was discarded and
+    // the prose stayed a version behind after every release.
+    const releaseConfig = JSON.parse(
+      fs.readFileSync(releaseConfigPath, 'utf8'),
+    );
+    const gitPlugin = releaseConfig.plugins.find(
+      (plugin) =>
+        Array.isArray(plugin) && plugin[0] === '@semantic-release/git',
+    );
+    for (const file of ['docs/guide/citation.md', 'docs/faq.md']) {
+      expect(gitPlugin?.[1]?.assets).toContain(file);
+    }
+  });
 });
 
 describe('Citation & Research Best Practices Metadata', () => {
