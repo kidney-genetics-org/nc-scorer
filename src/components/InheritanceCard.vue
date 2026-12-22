@@ -52,7 +52,7 @@
                 }"
                 :value="inheritance"
               />
-              <!-- Segregation Probability Row -->
+              <!-- Segregation p-value Row -->
               <DataDisplayRow
                 :config="{
                   label: 'Segregation p-value',
