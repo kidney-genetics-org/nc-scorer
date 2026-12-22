@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { useUiStore } from '@/stores/uiStore';
 
@@ -31,4 +32,50 @@ describe('retry notifications', () => {
       );
     },
   );
+});
+
+describe('notification queue', () => {
+  it('shows the queued message when the snackbar times out', async () => {
+    store.notify('first');
+    store.notify('second');
+    expect(store.notification.message).toBe('first');
+
+    // Vuetify writes the model directly when its timeout elapses; the store
+    // never sees closeNotification().
+    store.notification.visible = false;
+    await nextTick();
+    vi.advanceTimersByTime(300);
+    await nextTick();
+
+    expect(store.notification.message).toBe('second');
+    expect(store.notification.visible).toBe(true);
+  });
+
+  it('drains the queue on an explicit close as well', async () => {
+    store.notifyError('failed');
+    store.notifySuccess('recovered');
+    store.closeNotification();
+    await nextTick();
+    vi.advanceTimersByTime(300);
+    await nextTick();
+    expect(store.notification.message).toBe('recovered');
+    expect(store.notification.color).toBe('success');
+  });
+
+  it('does not resurface a stale message behind an unrelated close', async () => {
+    store.notify('first');
+    store.notify('second');
+    store.notification.visible = false;
+    await nextTick();
+    vi.advanceTimersByTime(300);
+    await nextTick();
+    expect(store.notification.message).toBe('second');
+
+    store.closeNotification();
+    await nextTick();
+    vi.advanceTimersByTime(300);
+    await nextTick();
+    expect(store.notification.visible).toBe(false);
+    expect(store.notification.queue).toHaveLength(0);
+  });
 });
