@@ -369,8 +369,17 @@ const hasTranscriptVersion = (variant) => /^[A-Z]{2}_\d+\.\d+:/i.test(variant);
 const stripTranscriptVersion = (variant) =>
   variant.replace(/(\.[0-9]+)(:)/, '$2');
 
-/** Canonical inheritance labels accepted in batch input, in documented order. */
+/** Canonical inheritance labels, in documented order. */
 const INHERITANCE_LABELS = Object.keys(baseScores);
+
+/**
+ * Labels batch scoring can actually score. Compound heterozygous patterns are
+ * recognised - so they get their own explanation rather than "unrecognised" -
+ * but they need two variants, which batch input cannot express.
+ */
+const SCORABLE_INHERITANCE_LABELS = INHERITANCE_LABELS.filter(
+  (label) => !requiresSecondVariant.includes(label),
+);
 
 /** Collapse case, hyphens, underscores and repeated whitespace for matching. */
 const inheritanceLookupKey = (label) =>
@@ -406,14 +415,14 @@ function resolveInheritance(text) {
   if (!canonical) {
     return {
       inheritance: null,
-      error: `Unrecognised inheritance pattern "${raw}". Use one of: ${INHERITANCE_LABELS.join(', ')} (case-insensitive; "de novo" is accepted for Denovo), or leave the column empty for Unknown.`,
+      error: `Unrecognised inheritance pattern "${raw}". Use one of: ${SCORABLE_INHERITANCE_LABELS.join(', ')} (case-insensitive; "de novo" is accepted for Denovo), or leave the column empty for Unknown.`,
     };
   }
   return { inheritance: canonical, error: '' };
 }
 
 /** Human-readable label lists for the input instructions. */
-const inheritanceLabelList = INHERITANCE_LABELS.join(', ');
+const inheritanceLabelList = SCORABLE_INHERITANCE_LABELS.join(', ');
 const noSegregationPatternList = noSegregationPatterns.join(', ');
 
 const MAX_VARIANTS = 200;
