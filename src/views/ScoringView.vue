@@ -189,7 +189,10 @@ import ContentContainer from '@/components/ContentContainer.vue';
 import CollaborationLinks from '@/components/CollaborationLinks.vue';
 import useRetryState from '@/composables/useRetryState.js';
 import { useNotifications } from '@/composables/useNotifications.js';
-import { requiresSecondVariant } from '@/config/inheritanceConfig';
+import {
+  noSegregationPatterns,
+  requiresSecondVariant,
+} from '@/config/inheritanceConfig';
 import { scoreInterpretationConfig } from '@/config/scoreInterpretationConfig';
 import {
   generateCSV,
@@ -198,7 +201,12 @@ import {
   generateExcel,
 } from '@/utils/exportUtils';
 import { coordinateCache } from '@/services/coordinateCache.js';
-import { calculateNCS, parseUnitScore } from '@/utils/scoringUtils.js';
+import {
+  calculateNCS,
+  formatScoreForTier,
+  parseUnitScore,
+  resolveScoreTier,
+} from '@/utils/scoringUtils.js';
 import {
   normalizeAssembly,
   UNSUPPORTED_ASSEMBLY_MESSAGE,
@@ -315,6 +323,17 @@ export default {
         scoreState.variantData?.secondVariantData?.prioritizedGeneSymbol;
       if (!first || !second) return null;
       return first === second ? null : { first, second };
+    });
+
+    /**
+     * The inheritance component is reduced by 20% when a segregation p-value
+     * is expected but absent. Patterns that carry no segregation evidence are
+     * exempt, so the export must state which case produced the score.
+     */
+    const missingSegregationPenaltyApplied = computed(() => {
+      if (noSegregationPatterns.includes(inheritance.value)) return false;
+      const value = segregation.value;
+      return value === null || String(value).trim() === '';
     });
 
     const assessmentError = computed(() => {
@@ -469,16 +488,25 @@ export default {
     function downloadResults(format = 'csv') {
       if (!combinedScoreAvailable.value) return;
 
+      const combinedScore = calculateNCS(
+        geneScore.value,
+        variantScore.value,
+        inheritanceScore.value,
+      );
+
       // Define headers for the export
       const headers = [
         // Input parameters
         'Input_Variant1',
         'Input_Variant2',
+        'Genome_Assembly',
         'Inheritance_Pattern',
-        'Segregation_Probability',
+        'Segregation_P_Value',
+        'Missing_Segregation_Penalty_Applied',
 
         // Scores
         'NCS_Combined_Score',
+        'NCS_Tier',
         'Gene_Score',
         'Variant_Score',
         'Inheritance_Score',
@@ -487,22 +515,23 @@ export default {
         'Gene_Symbol',
       ];
 
-      // Add base data values
+      // Add base data values. Scores are written as numbers so spreadsheets
+      // treat them as values, and the NCS uses the same rounding as the card
+      // so the exported value can never sit in a different tier than the one
+      // reported beside it.
       let data = [
         variantInput.value,
         variantInput2.value || '',
+        assembly.value,
         inheritance.value,
         segregation.value,
+        missingSegregationPenaltyApplied.value ? 'Yes' : 'No',
 
-        // Format scores to 2 decimal places
-        calculateNCS(
-          geneScore.value,
-          variantScore.value,
-          inheritanceScore.value,
-        ).toFixed(2),
-        geneScore.value.toFixed(2),
-        variantScore.value.toFixed(2),
-        inheritanceScore.value.toFixed(2),
+        Number(formatScoreForTier(combinedScore)),
+        resolveScoreTier(combinedScore).label,
+        Number(geneScore.value.toFixed(2)),
+        Number(variantScore.value.toFixed(2)),
+        Number(inheritanceScore.value.toFixed(2)),
 
         geneSymbol.value,
       ];
@@ -536,9 +565,13 @@ export default {
           data.push(variantData.geneSummary.most_severe_consequence);
         }
 
-        if (variantData.geneSummary && variantData.geneSummary.hgnc_id) {
+        // Export the prioritized gene's identifier; geneSummary.hgnc_id lists
+        // every gene near the variant, so a PKD1 row could start with TSC2's.
+        const hgncId =
+          variantData.prioritizedHgncId || variantData.geneSummary?.hgnc_id;
+        if (hgncId) {
           headers.push('HGNC_ID');
-          data.push(variantData.geneSummary.hgnc_id);
+          data.push(hgncId);
         }
 
         // Add gnomAD frequency if available

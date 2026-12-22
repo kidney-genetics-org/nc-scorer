@@ -606,4 +606,34 @@ describe('VariantCard Component (VariantCard.vue)', () => {
       document.body.innerHTML = '';
     });
   });
+
+  it('emits the HGNC id of the prioritized gene, not the first nearby gene', async () => {
+    const data = createMockVariantResult('16-2138714-C-T');
+    data.annotationData[0].hgnc_id = ['HGNC:12363', 'HGNC:9008'];
+    data.annotationData[0].transcript_consequences = [
+      {
+        transcript_id: 'ENST_TSC2',
+        gene_symbol: 'TSC2',
+        hgnc_id: 'HGNC:12363',
+        impact: 'MODIFIER',
+      },
+      {
+        transcript_id: 'ENST00000262304',
+        gene_symbol: 'PKD1',
+        hgnc_id: 'HGNC:9008',
+        impact: 'HIGH',
+        mane: 'MANE_Select',
+      },
+    ];
+    queryVariant.mockResolvedValueOnce({ data });
+    const wrapper = mountWithPlugins(VariantCard, {
+      props: { variantInput: '16-2138714-C-T' },
+      global: { provide: { retryState: createMockRetryState() } },
+    });
+    await flushPromises();
+    const emitted = wrapper.emitted('variant-score-updated').at(-1)[0];
+    expect(emitted.prioritizedGeneSymbol).toBe('PKD1');
+    expect(emitted.prioritizedHgncId).toBe('HGNC:9008');
+    wrapper.unmount();
+  });
 });

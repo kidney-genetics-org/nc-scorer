@@ -96,7 +96,7 @@
 
         <p v-if="processingStatus" class="progress-label" role="status">
           {{ processingStatus }} {{ completedCount }} of
-          {{ inputCount }} completed.
+          {{ runRowCount }} completed.
         </p>
         <v-progress-linear
           v-if="isLoading"
@@ -149,7 +149,7 @@
           <p role="status" class="results-summary">
             <template v-if="isLoading">
               Processing variants · {{ completedCount }} of
-              {{ inputCount }} finished
+              {{ runRowCount }} finished
             </template>
             <template v-else>
               {{ successfulCount }} scored · {{ unavailableCount }} unavailable
@@ -356,6 +356,7 @@ import {
   calculateInheritanceScore,
   calculateNCS,
   parseUnitScore,
+  resolveScoreTier,
 } from '@/utils/scoringUtils.js';
 import { normalizeVariant, validateVariant } from '@/utils/validationUtils.js';
 import {
@@ -426,6 +427,12 @@ const progress = ref(0);
 const batchResults = ref([]);
 const tableSearch = ref('');
 const processingStatus = ref('');
+// Rows in the run that produced the current results. The textarea can be
+// edited after a run, so progress must not divide by the live input count.
+const runRowCount = ref(0);
+// Assembly the current results were produced with; the selector can be changed
+// after a run.
+const runAssembly = ref('');
 const inputCount = computed(
   () => variantsInput.value.split('\n').filter((line) => line.trim()).length,
 );
@@ -578,6 +585,7 @@ async function processVariants() {
         geneScore: 'N/A',
         inheritanceScore: 'N/A',
         ncs: 'N/A',
+        segregationPenaltyApplied: false,
         error: '',
         notice: '',
         status: 'pending',
@@ -608,6 +616,9 @@ async function processVariants() {
       row.status = 'failed';
       continue;
     }
+    row.segregationPenaltyApplied =
+      row.segregation === null &&
+      !noSegregationPatterns.includes(row.inheritance);
     if (
       row.segregation !== null &&
       noSegregationPatterns.includes(row.inheritance)
@@ -630,6 +641,8 @@ async function processVariants() {
 
   // Immediately bind results so input order and local validation errors are rendered reactively
   batchResults.value = rows;
+  runRowCount.value = rows.length;
+  runAssembly.value = selectedAssembly;
 
   const validRows = rows.filter((r) => r.normalizedVariant && !r.error);
 
@@ -953,16 +966,36 @@ function downloadResults(format) {
     errorMsg.value = 'Unsupported export format. Use CSV, TSV, or JSON.';
     return;
   }
-  const headers = tableHeaders.map((h) => h.title);
+  // Exports carry the run's context: without the assembly a GRCh37 file is
+  // indistinguishable from a GRCh38 one.
+  const headers = [
+    'Variant',
+    'Genome Assembly',
+    'Gene',
+    'NCS',
+    'Tier',
+    'Gene Score',
+    'Variant Score',
+    'Inheritance Score',
+    'Inheritance',
+    'Segregation p-value',
+    'Missing segregation penalty',
+    'Notes',
+    'Error',
+  ];
   const data = batchResults.value.map((row) => [
     row.variant,
+    runAssembly.value,
     row.geneSymbol,
     row.ncs,
+    scoreTierLabel(row.ncs),
     row.geneScore,
     row.variantScore,
     row.inheritanceScore,
     row.inheritance,
     row.segregation,
+    row.segregationPenaltyApplied ? 'Yes' : 'No',
+    row.notice,
     row.error,
   ]);
 
@@ -994,6 +1027,8 @@ function clearResults() {
   activeAbortController = null;
   isLoading.value = false;
   batchResults.value = [];
+  runRowCount.value = 0;
+  runAssembly.value = '';
   progress.value = 0;
   errorMsg.value = '';
   processingStatus.value = '';
@@ -1011,6 +1046,18 @@ function cancelProcessing() {
       row.status = 'cancelled';
     }
   }
+}
+
+/**
+ * Tier label for an exported NCS cell, derived from the displayed value so the
+ * label can never disagree with the score beside it.
+ *
+ * @param {string|number} ncs - The row's NCS value, or 'N/A'.
+ * @returns {string} The tier label, or 'N/A'.
+ */
+function scoreTierLabel(ncs) {
+  const numeric = Number(ncs);
+  return Number.isFinite(numeric) ? resolveScoreTier(numeric).label : 'N/A';
 }
 
 function formatScore(score) {

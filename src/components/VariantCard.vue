@@ -847,6 +847,25 @@ export default {
       return getPrioritizedGeneSymbol(annotationSummary.value.fullAnnotation);
     });
 
+    /**
+     * HGNC identifier of the prioritized gene. The annotation's hgnc_id field
+     * lists every gene near the variant, so exports must not take the first.
+     *
+     * @param {Array} transcripts - Transcript consequences for one variant.
+     * @param {string} symbol - The prioritized gene symbol.
+     * @returns {string} The matching HGNC id, or an empty string.
+     */
+    const findHgncId = (transcripts, symbol) => {
+      if (!symbol) return '';
+      const match = (transcripts || []).find(
+        (tc) => tc?.gene_symbol === symbol && tc?.hgnc_id,
+      );
+      return match?.hgnc_id ? String(match.hgnc_id) : '';
+    };
+    const prioritizedHgncId = computed(() =>
+      findHgncId(transcriptOptions.value, prioritizedGeneSymbol.value),
+    );
+
     // Maximum frequency per population across every co-located record, the
     // same aggregation the variant score uses.
     const frequencyExtracted = computed(() =>
@@ -892,6 +911,10 @@ export default {
       }
       return getPrioritizedGeneSymbol(annotationSummary2.value.fullAnnotation);
     });
+
+    const prioritizedHgncId2 = computed(() =>
+      findHgncId(transcriptOptions2.value, prioritizedGeneSymbol2.value),
+    );
 
     const frequencyExtracted2 = computed(() =>
       extractMaxFrequencies(result2.value?.annotationData?.[0]),
@@ -1158,6 +1181,7 @@ export default {
             frequencyExtracted: frequencyExtracted.value,
             selectedTranscript: selectedTranscript.value,
             caddDefaultUsed: caddDefaultUsed.value,
+            prioritizedHgncId: prioritizedHgncId.value,
             // Optionally include second variant's data if needed by parent
             secondVariantData: {
               geneSummary: annotationSummary2.value,
@@ -1165,6 +1189,7 @@ export default {
               frequencyExtracted: frequencyExtracted2.value,
               selectedTranscript: selectedTranscript2.value,
               caddDefaultUsed: caddDefaultUsed2.value,
+              prioritizedHgncId: prioritizedHgncId2.value,
             },
           });
         }
@@ -1179,6 +1204,7 @@ export default {
             frequencyExtracted: frequencyExtracted.value, // Include frequency data
             selectedTranscript: selectedTranscript.value, // Include selected transcript data
             caddDefaultUsed: caddDefaultUsed.value,
+            prioritizedHgncId: prioritizedHgncId.value,
           });
         }
       }
@@ -1209,6 +1235,7 @@ export default {
       frequencyDisplay,
       scoreSummary,
       prioritizedGeneSymbol,
+      prioritizedHgncId,
       isMaxRetriesError,
       showCacheIndicator,
       fromCache,
@@ -1228,6 +1255,7 @@ export default {
       frequencyDisplay2,
       scoreSummary2,
       prioritizedGeneSymbol2,
+      prioritizedHgncId2,
       isMaxRetriesError2,
       showCacheIndicator2,
       fromCache2,

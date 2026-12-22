@@ -685,3 +685,41 @@ describe('batch example presets', () => {
     }
   });
 });
+
+describe('batch export context and progress', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    queryVariant.mockResolvedValue(annotation());
+    fetchGeneDetails.mockResolvedValue({ data: { ngs: 0.5 } });
+  });
+
+  it('keeps the completed count tied to the processed run, not to later edits', async () => {
+    const wrapper = mountBatch();
+    wrapper.vm.variantsInput = '16-2090952-G-A\tDenovo\n12-88101183-T-C\tDenovo';
+    await wrapper.vm.processVariants();
+    await wrapper.vm.$nextTick();
+    expect(wrapper.text()).toContain('2 of 2 completed');
+    wrapper.vm.variantsInput = '16-2090952-G-A';
+    await wrapper.vm.$nextTick();
+    expect(wrapper.text()).toContain('2 of 2 completed');
+    expect(wrapper.text()).not.toContain('2 of 1 completed');
+    wrapper.unmount();
+  });
+
+  it('records assembly, tier and the missing segregation penalty in exports', async () => {
+    const wrapper = mountBatch();
+    wrapper.vm.assembly = 'GRCh37';
+    wrapper.vm.variantsInput = '16-2090952-G-A\tInherited dominant';
+    await wrapper.vm.processVariants();
+    wrapper.vm.downloadResults('CSV');
+    const csv = downloadFile.mock.calls[0][0];
+    const [header, row] = csv.split('\n');
+    expect(header).toContain('Genome Assembly');
+    expect(header).toContain('Tier');
+    expect(header).toContain('Missing segregation penalty');
+    expect(row).toContain('GRCh37');
+    expect(row).toContain('Moderate Priority');
+    expect(row).toContain('Yes');
+    wrapper.unmount();
+  });
+});
