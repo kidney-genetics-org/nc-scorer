@@ -143,7 +143,7 @@ export default defineConfig(async ({ mode }) => {
       },
     },
     optimizeDeps: {
-      esbuildOptions: {
+      rolldownOptions: {
         plugins: [variantLinkerBrowserOptimizer()],
       },
     },

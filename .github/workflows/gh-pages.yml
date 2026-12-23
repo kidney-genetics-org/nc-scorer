@@ -76,6 +76,21 @@ jobs:
           test "$emitted" -gt 10000 || { echo "far too few gene entry points"; exit 1; }
           grep -q '<loc>https://nc-scorer.kidney-genetics.org/symbols/PKD1</loc>' dist/sitemap.xml \
             || { echo "gene pages missing from sitemap"; exit 1; }
+          # VitePress emits its per-page .lean.js chunks from a generateBundle
+          # mutation. Building the docs with a Vite whose bundler ignores that
+          # mutation still exits 0, but every docs page then references a
+          # script that 404s, so the references are checked against disk.
+          missing=0
+          for html in $(find dist/docs -name '*.html'); do
+            for ref in $(grep -o '\(href\|src\)="/docs/assets/[^"]*"' "$html" \
+              | sed 's/.*="//;s/"$//'); do
+              test -f "dist${ref}" || { echo "missing $ref (in $html)"; missing=1; }
+            done
+          done
+          test "$missing" -eq 0 || { echo "docs asset references do not resolve"; exit 1; }
+          lean=$(find dist/docs -name '*.lean.js' | wc -l)
+          echo "docs lean chunks: $lean"
+          test "$lean" -gt 0 || { echo "docs lean chunks missing"; exit 1; }
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v6
