@@ -1,3 +1,11 @@
+## [3.8.1](https://github.com/kidney-genetics-org/nc-scorer/compare/v3.8.0...v3.8.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** clear both critical advisories in the dependency tree ([66cdf92](https://github.com/kidney-genetics-org/nc-scorer/commit/66cdf929117ab81e8fd6371becfe7c8b3ece731d))
+* **ui:** apply the configured gene chip colour thresholds ([2819b9f](https://github.com/kidney-genetics-org/nc-scorer/commit/2819b9fbebd03a5249318164053db68f5fd43483))
+
 # [3.8.0](https://github.com/kidney-genetics-org/nc-scorer/compare/v3.7.3...v3.8.0) (2026-12-22)
 
 
