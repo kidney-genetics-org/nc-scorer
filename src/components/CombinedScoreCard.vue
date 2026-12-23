@@ -184,7 +184,7 @@ export default {
 
       const topDriver = components[0];
       const secondDriver = components[1];
-      let summaryText = '';
+      let summaryText;
 
       // Logic for High/Moderate priority scores
       if (

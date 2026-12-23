@@ -10,9 +10,8 @@
     "jsx": "preserve",
     "isolatedModules": true,
     "skipLibCheck": true,
-    "baseUrl": "./",
     "paths": {
-      "@/*": ["src/*"]
+      "@/*": ["./src/*"]
     },
     "types": ["vite/client"],
     "lib": ["ESNext", "DOM", "DOM.Iterable"]

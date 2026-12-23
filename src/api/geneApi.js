@@ -160,14 +160,13 @@ export async function fetchGeneSearchIndices(options = {}) {
 
   // Create cache variables
   let cacheKey = null;
-  let cachedResult = null;
 
   // Only attempt to use cache if not explicitly skipping and we have an apiCache instance
   if (!skipCache && apiCache) {
     // Create cache key
     cacheKey = apiCache.generateCacheKey('gene-search-indices');
 
-    cachedResult = apiCache.getCachedItem(cacheKey);
+    const cachedResult = apiCache.getCachedItem(cacheKey);
     if (cachedResult) {
       return cachedResult.data;
     }

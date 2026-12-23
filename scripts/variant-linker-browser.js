@@ -1,5 +1,3 @@
-import { readFile } from 'node:fs/promises';
-
 const apiHelperPattern = /[\\/]variant-linker[\\/]src[\\/]apiHelper\.js$/;
 const fsHelperPattern =
   /[\\/]variant-linker[\\/]src[\\/](pedReader|featureParser)\.js$/;
@@ -89,20 +87,26 @@ export function variantLinkerBrowserPlugin() {
   };
 }
 
-// Vite's development dependency optimizer runs before ordinary Vite transforms.
-// Apply the same adapter there so development and production use the same URLs.
+// Vite's development dependency optimizer runs before ordinary Vite transforms,
+// so the same adapter is applied there and development and production use the
+// same URLs.
+//
+// Vite 8 optimizes dependencies with Rolldown rather than esbuild, and ignores
+// the esbuild plugin shape this used to return, which silently dropped the
+// adapter in development. Rolldown takes Rollup-style hooks, so this is the
+// same transform behind a `transform(code, id)` hook.
 export function variantLinkerBrowserOptimizer() {
   return {
     name: 'variant-linker-browser-assembly',
-    setup(build) {
-      build.onLoad({ filter: apiHelperPattern }, async ({ path }) => ({
-        contents: transformVariantLinkerApi(await readFile(path, 'utf8')),
-        loader: 'js',
-      }));
-      build.onLoad({ filter: fsHelperPattern }, async ({ path }) => ({
-        contents: transformVariantLinkerFs(await readFile(path, 'utf8')),
-        loader: 'js',
-      }));
+    transform(code, id) {
+      const cleanId = id.split('?')[0];
+      if (apiHelperPattern.test(cleanId)) {
+        return { code: transformVariantLinkerApi(code), map: null };
+      }
+      if (fsHelperPattern.test(cleanId)) {
+        return { code: transformVariantLinkerFs(code), map: null };
+      }
+      return null;
     },
   };
 }

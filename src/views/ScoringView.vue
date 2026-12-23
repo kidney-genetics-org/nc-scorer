@@ -288,10 +288,6 @@ export default {
      * @property {Object|null} secondVariantData - Payload for the second allele.
      * @property {Object|null} geneData - Payload emitted by GeneCard.
      * @property {Object|null} inheritanceData - Payload emitted by InheritanceCard.
-     * @property {number} [variant1Score] - First allele's score, compound het only.
-     * @property {number} [variant2Score] - Second allele's score, compound het only.
-     * @property {string} [variant1] - First allele's input, compound het only.
-     * @property {string} [variant2] - Second allele's input, compound het only.
      */
 
     // Create reactive state to store component data
@@ -399,7 +395,7 @@ export default {
 
     // Get prioritized gene symbol from the reactive state
     const geneSymbol = computed(() => {
-      let sym = '';
+      let sym;
       // Use the prioritizedGeneSymbol if available, which applies our gene prioritization logic
       if (
         scoreState.variantData &&
@@ -462,19 +458,6 @@ export default {
       // Store the score and variant data
       scoreState.variantScore = parseScore(data.score);
       scoreState.variantData = data;
-
-      // Handle compound heterozygous data (from a single VariantCard with both variants)
-      if (data.isCompoundHet) {
-        // Store both individual scores for potential display
-        scoreState.variant1Score = Number(data.score1) || 0;
-        scoreState.variant2Score = Number(data.score2) || 0;
-
-        // Keep track of both variants
-        scoreState.variant1 = data.variant1;
-        scoreState.variant2 = data.variant2;
-
-        // The main variantScore is already set to the averaged/combined score
-      }
 
       // Set gene symbol for gene card component
       if (data.prioritizedGeneSymbol) {

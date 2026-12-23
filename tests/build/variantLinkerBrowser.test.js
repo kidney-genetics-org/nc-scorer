@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
 import { build } from 'esbuild';
@@ -116,8 +117,20 @@ describe('variant-linker browser adapter', () => {
   });
 
   it('applies the same assembly routing during development dependency optimization', async () => {
+    // Vite 8 optimizes dependencies with Rolldown, which ignores the esbuild
+    // plugin shape, so the optimizer exposes a Rollup-style transform hook.
+    // The hook is driven directly here and its output is then bundled, so this
+    // still exercises the real request routing of the development path.
+    const optimizer = variantLinkerBrowserOptimizer();
+    const optimized = optimizer.transform(upstream, apiFilename);
+    expect(optimized?.code).toBe(transformVariantLinkerApi(upstream));
     const result = await build({
-      entryPoints: [apiFilename],
+      stdin: {
+        contents: optimized.code,
+        resolveDir: path.dirname(apiFilename),
+        sourcefile: apiFilename,
+        loader: 'js',
+      },
       bundle: true,
       write: false,
       format: 'cjs',
@@ -130,7 +143,6 @@ describe('variant-linker browser adapter', () => {
         './api/requestContext',
         './api/originScheduler',
       ],
-      plugins: [variantLinkerBrowserOptimizer()],
     });
     const { fetchApi, requests } = loadApi(result.outputFiles[0].text);
     await fetchApi('/vep/homo_sapiens/id/rs123', {
@@ -140,6 +152,12 @@ describe('variant-linker browser adapter', () => {
     expect(requests).toEqual([
       '/ensembl_grch37/vep/homo_sapiens/id/rs123?CADD=1',
     ]);
+  });
+
+  it('leaves modules outside variant-linker untouched during optimization', () => {
+    expect(
+      variantLinkerBrowserOptimizer().transform('const a = 1;', '/app/main.js'),
+    ).toBeNull();
   });
 
   it('guards fs.promises in filesystem helpers to eliminate browser warnings', () => {

@@ -90,8 +90,10 @@
                 font: item.font,
                 isKeyScore: item.isKeyScore,
                 scoreType: item.scoreType,
+                colorThresholds: item.colorThresholds,
               }"
               :value="item.value"
+              :rawValue="item.rawValue"
               :defaultValue="'NA'"
             />
           </tbody>
@@ -107,7 +109,7 @@ import { ref, onMounted, computed, inject, watchEffect } from 'vue';
 import { fetchGeneDetails } from '@/api/geneApi.js';
 import { logService } from '@/services/logService';
 import { geneDetailsConfig } from '@/config/geneDetailsConfig.js';
-import { getColor, formatValue } from '@/utils/format.js';
+import { formatValue } from '@/utils/format.js';
 import useRetryState from '@/composables/useRetryState.js';
 import DataDisplayRow from '@/components/DataDisplayRow.vue';
 import { scoreInterpretationConfig } from '@/config/scoreInterpretationConfig.js';
@@ -121,7 +123,10 @@ import { parseUnitScore } from '@/utils/scoringUtils.js';
  * @property {string} [label] - Row label.
  * @property {string} [description] - Tooltip text.
  * @property {string|number} value - Formatted field value.
- * @property {string} color - Colour derived from the unformatted value.
+ * @property {*} rawValue - Unformatted value, which the colour thresholds
+ *   compare against.
+ * @property {import('@/types.js').ColorThresholds} [colorThresholds] - Bounds
+ *   that map the value to a chip colour.
  * @property {string} [style] - Presentation style ('chip', 'text', ...).
  * @property {string} [font] - Font treatment ('bold', 'italic').
  * @property {boolean} isKeyScore - Whether the field is highlighted as a score.
@@ -172,7 +177,8 @@ export default {
               label: config.label,
               description: config.description,
               value: formatValue(value, config),
-              color: getColor(value, config),
+              rawValue: value,
+              colorThresholds: config.colorThresholds,
               style: config.style,
               font: config.font,
               isKeyScore: config.isKeyScore || false, // Pass the isKeyScore flag
