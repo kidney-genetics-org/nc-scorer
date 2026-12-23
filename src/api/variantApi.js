@@ -135,7 +135,6 @@ export async function queryVariant(variantInput, options = {}) {
 
   // Initialize cache key and cached result (only for single variant requests)
   let cacheKey = null;
-  let cachedResult = null;
 
   // Only attempt to use cache if not explicitly skipping and not a batch request
   // Check cache first if we have a valid apiCache instance
@@ -146,7 +145,7 @@ export async function queryVariant(variantInput, options = {}) {
       normalizedInput,
       cacheParams,
     );
-    cachedResult = apiCache.getCachedItem(cacheKey);
+    const cachedResult = apiCache.getCachedItem(cacheKey);
 
     if (cachedResult) {
       return cachedResult; // Returns {data, source} object

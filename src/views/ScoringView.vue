@@ -395,7 +395,7 @@ export default {
 
     // Get prioritized gene symbol from the reactive state
     const geneSymbol = computed(() => {
-      let sym = '';
+      let sym;
       // Use the prioritizedGeneSymbol if available, which applies our gene prioritization logic
       if (
         scoreState.variantData &&

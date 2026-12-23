@@ -136,7 +136,7 @@ export function sanitizeFilename(input) {
   }
 
   // Convert to string if it's not already a string
-  let str = '';
+  let str;
   try {
     str = String(input);
   } catch (e) {
