@@ -88,7 +88,7 @@
     "semantic-release": "^25.0.9",
     "sharp": "^0.35.6",
     "shx": "^0.4.0",
-    "typescript": "~5.7.3",
+    "typescript": "~6.0.3",
     "vite": "^6.4.6",
     "vite-plugin-sitemap": "^0.8.2",
     "vite-plugin-vuetify": "^2.1.3",
