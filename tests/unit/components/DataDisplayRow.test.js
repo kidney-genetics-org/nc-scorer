@@ -60,3 +60,86 @@ describe('annotation evidence display', () => {
     },
   );
 });
+
+describe('chip colour thresholds', () => {
+  // GeneCard formats before passing `value`, so `getColor` received '12'
+  // rather than 12. A string never matches a numeric bound, so every
+  // configured threshold fell through to the default and the chips in the
+  // gene evidence table always rendered `primary`.
+  const evidenceCount = {
+    label: 'Evidence Count',
+    format: 'number',
+    style: 'chip',
+    colorThresholds: { low: 2, high: 4 },
+  };
+  const geneSet = {
+    label: 'Gene Set',
+    format: 'text',
+    style: 'chip',
+    colorThresholds: { low: 'train', medium: 'test', high: 'none' },
+  };
+
+  const chipClasses = (props) => {
+    const wrapper = render(props);
+    const classes = wrapper.find('.v-chip').classes();
+    wrapper.unmount();
+    return classes;
+  };
+
+  it.each([
+    ['below the low bound', 1, 'bg-error'],
+    ['at the high bound', 4, 'bg-success'],
+    ['above the high bound', 12, 'bg-success'],
+  ])('colours a formatted count %s', (_label, raw, expected) => {
+    expect(
+      chipClasses({
+        config: evidenceCount,
+        value: String(raw),
+        rawValue: raw,
+      }),
+    ).toContain(expected);
+  });
+
+  it('leaves a count between the bounds uncoloured when no medium is set', () => {
+    // evidenceCount configures low and high only, so 3 matches no bound.
+    expect(
+      chipClasses({ config: evidenceCount, value: '3', rawValue: 3 }),
+    ).toContain('bg-primary');
+  });
+
+  it('ignores numeric thresholds when only a formatted value is given', () => {
+    // The defect this prop fixes: without rawValue the comparison is against
+    // a string, so a count of 1 is not recognised as below the low bound.
+    expect(chipClasses({ config: evidenceCount, value: '1' })).toContain(
+      'bg-primary',
+    );
+  });
+
+  it.each([
+    ['train', 'bg-error'],
+    ['test', 'bg-warning'],
+    ['none', 'bg-success'],
+  ])('colours the %s gene set', (set, expected) => {
+    expect(
+      chipClasses({ config: geneSet, value: set, rawValue: set }),
+    ).toContain(expected);
+  });
+
+  it('keeps the score palette for a key score regardless of thresholds', () => {
+    // ngs sets both isKeyScore and colorThresholds; the key-score palette
+    // deliberately wins, so a low score is not recoloured to error.
+    expect(
+      chipClasses({
+        config: {
+          label: 'Nephro Candidate Gene Score',
+          style: 'chip',
+          isKeyScore: true,
+          scoreType: 'gene',
+          colorThresholds: { low: 0.2, medium: 0.5, high: 0.8 },
+        },
+        value: '0.10',
+        rawValue: 0.1,
+      }),
+    ).not.toContain('bg-error');
+  });
+});

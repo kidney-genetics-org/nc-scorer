@@ -97,6 +97,18 @@ export default {
       default: undefined,
     },
     /**
+     * Unformatted value that colour thresholds compare against.
+     *
+     * A caller that formats before passing `value` hands over a string such as
+     * '12', which never matches a numeric threshold, so the chip fell back to
+     * its default colour. Such a caller passes the raw value here; callers that
+     * pass an unformatted `value` need not set it.
+     */
+    rawValue: {
+      type: [String, Number, Boolean, Array, Object],
+      default: undefined,
+    },
+    /**
      * Optional override for the default NA display
      */
     defaultValue: {
@@ -115,7 +127,7 @@ export default {
 
     // Compute the appropriate color based on the value and configuration
     const colorValue = computed(() => {
-      return getColor(props.value, props.config);
+      return getColor(props.rawValue ?? props.value, props.config);
     });
 
     // Determine chip color based on score type and key score status

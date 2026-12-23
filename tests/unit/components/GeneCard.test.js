@@ -47,6 +47,28 @@ describe('GeneCard Component (GeneCard.vue)', () => {
     wrapper.unmount();
   });
 
+  it('colours the evidence count chip from its configured thresholds', async () => {
+    // The row binding read a property the gene table never set, so the
+    // thresholds configured for this field never reached DataDisplayRow and
+    // every chip rendered as primary. evidenceCount 12 is above the high
+    // bound of 4, so its chip is a success chip.
+    fetchGeneDetails.mockResolvedValueOnce({
+      data: { ...mockGeneData, evidenceCount: 12, geneSet: 'train' },
+    });
+    const wrapper = mountWithPlugins(GeneCard, {
+      props: { symbol: 'PKD1' },
+      global: { provide: { retryState: createMockRetryState() } },
+    });
+    await flushPromises();
+    const chipClasses = wrapper
+      .findAll('.v-chip')
+      .map((chip) => chip.classes().join(' '));
+    expect(chipClasses.some((c) => c.includes('bg-success'))).toBe(true);
+    // geneSet 'train' is the low bound, so that chip is an error chip.
+    expect(chipClasses.some((c) => c.includes('bg-error'))).toBe(true);
+    wrapper.unmount();
+  });
+
   it.each([undefined, null, NaN, '', ' ', 2])(
     'reports missing or invalid gene score %s as unavailable',
     async (score) => {

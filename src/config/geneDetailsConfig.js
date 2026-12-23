@@ -20,6 +20,9 @@ export const geneDetailsConfig = {
     format: 'number',
     description:
       'Score indicating the likelihood that the gene is linked to kidney disease.',
+    // isKeyScore takes precedence in DataDisplayRow, so this field's chip is
+    // coloured from the gene score palette and these bounds apply only if that
+    // flag is cleared. They are kept so the intent survives.
     colorThresholds: {
       low: 0.2,
       medium: 0.5,
