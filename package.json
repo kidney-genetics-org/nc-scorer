@@ -40,8 +40,10 @@
   "overrides": {
     "deepmerge-ts": "^8.0.0",
     "vitepress": {
-      "vite": "^5.4.14"
+      "vite": "^6.4.6"
     },
+    "cross-spawn@^6": "^6.0.10",
+    "cross-spawn@^7": "^7.1.1",
     "glob@^13": "^14.0.6",
     "minimatch@^10": "^11.0.8"
   },
