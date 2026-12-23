@@ -391,16 +391,18 @@
             hide-details
             class="mb-3"
           >
+            <!-- Vuetify 4 passes the raw item to this slot; Vuetify 3 passed
+                 the internal ListItem wrapper, hence the former item.raw. -->
             <template v-slot:item="{ item, props }">
               <v-list-item
                 v-bind="props"
                 :title="item.title"
-                :class="{ 'font-weight-bold': item.raw.mane }"
+                :class="{ 'font-weight-bold': item.mane }"
               >
                 <!-- Add visual indicator for MANE Select transcripts -->
                 <template v-slot:prepend>
                   <v-icon
-                    v-if="item.raw.mane"
+                    v-if="item.mane"
                     color="primary"
                     size="small"
                     class="mr-2"
@@ -417,13 +419,13 @@
                 <!-- Impact badge and an Ensembl link that does not select -->
                 <template v-slot:append>
                   <v-chip
-                    v-if="item.raw.impact"
+                    v-if="item.impact"
                     size="small"
-                    :color="getImpactColor(item.raw.impact)"
+                    :color="getImpactColor(item.impact)"
                     class="ml-2"
                     density="compact"
                   >
-                    {{ item.raw.impact }}
+                    {{ item.impact }}
                   </v-chip>
                   <v-btn
                     :href="

@@ -231,15 +231,18 @@ describe('Gene search', () => {
       return wrapper;
     };
 
+    // These drive the real input and the real clear control rather than
+    // emitting VAutocomplete's own events by hand. Hand-emitted events encode
+    // one version's emit ordering: under Vuetify 3 typing left the model empty
+    // and a bare click:clear was enough, while Vuetify 4 commits the typed text
+    // to the model, so a synthetic click:clear left it behind and the search
+    // still submitted. Driving the DOM tests the behaviour instead.
     it('submits typed text after the field loses focus', async () => {
       const wrapper = await mountLive();
-      await wrapper.find('#gene-search-input').setValue('PKD1');
-      // Blurring a VAutocomplete emits an empty search string
-      wrapper
-        .findComponent(components.VAutocomplete)
-        .vm.$emit('update:search', '');
+      const input = wrapper.find('#gene-search-input');
+      await input.setValue('PKD1');
+      await input.trigger('blur');
       await flushPromises();
-      expect(wrapper.vm.filteredItems).toEqual([]);
       await wrapper.find('form').trigger('submit');
       expect(push).toHaveBeenCalledWith({
         name: 'GeneView',
@@ -251,7 +254,11 @@ describe('Gene search', () => {
     it('does not submit text the user cleared', async () => {
       const wrapper = await mountLive();
       await wrapper.find('#gene-search-input').setValue('PKD1');
-      wrapper.findComponent(components.VAutocomplete).vm.$emit('click:clear');
+      await flushPromises();
+      // The clear affordance is a role=button v-icon, not a <button>.
+      const clearControl = wrapper.find('.v-field__clearable .v-icon');
+      expect(clearControl.exists()).toBe(true);
+      await clearControl.trigger('click');
       await flushPromises();
       await wrapper.find('form').trigger('submit');
       expect(push).not.toHaveBeenCalled();
