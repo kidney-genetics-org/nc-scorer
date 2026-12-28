@@ -1,3 +1,10 @@
+## [3.9.5](https://github.com/kidney-genetics-org/nc-scorer/compare/v3.9.4...v3.9.5) (2026-12-28)
+
+### Bug Fixes
+
+* keep every page in place when switching between pages ([#151](https://github.com/kidney-genetics-org/nc-scorer/issues/151)) ([294b96e](https://github.com/kidney-genetics-org/nc-scorer/commit/294b96ea1662289a8c8c1254e5c79360f05c671c))
+* **ui:** keep every page in place when switching between pages ([85d439d](https://github.com/kidney-genetics-org/nc-scorer/commit/85d439df8e4e80b6fea9a0bd4609d91f5db5e19d))
+
 ## [3.9.4](https://github.com/kidney-genetics-org/nc-scorer/compare/v3.9.3...v3.9.4) (2026-12-28)
 
 ### Bug Fixes
