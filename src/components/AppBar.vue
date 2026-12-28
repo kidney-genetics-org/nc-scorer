@@ -121,6 +121,11 @@ const copyCitation = async () => {
 </script>
 
 <style scoped>
+/* The active page is marked in the same frame as the page itself. */
+.menu-items :deep(.v-btn),
+.menu-items :deep(.v-btn__overlay) {
+  transition: none;
+}
 .app-header {
   border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }

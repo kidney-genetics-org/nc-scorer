@@ -48,7 +48,10 @@ vi.mock('@/router', async () => {
     ],
   });
   router.isReady = () => bootstrap.readiness;
-  return { default: router };
+  return {
+    default: router,
+    prefetchMainRoutes: () => bootstrap.prefetch(),
+  };
 });
 
 vi.mock('@/App.vue', async () => {
@@ -105,6 +108,7 @@ let observers;
 beforeEach(() => {
   vi.resetModules();
   bootstrap.app = null;
+  bootstrap.prefetch = async () => {};
   bootstrap.readiness = new Promise((resolve, reject) => {
     bootstrap.resolveReady = resolve;
     bootstrap.rejectReady = reject;
@@ -372,5 +376,29 @@ describe('stale chunk recovery', { timeout: 20000 }, () => {
     // Not a dynamic-import message, so no reload: the user is told instead.
     expect(assign).not.toHaveBeenCalled();
     expect(document.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it('stays silent when a background prefetch fails', async () => {
+    const assign = vi
+      .spyOn(window.location, 'assign')
+      .mockImplementation(() => {});
+    const listen = vi.spyOn(window, 'addEventListener');
+    let prefetched = false;
+    bootstrap.prefetch = async () => {
+      prefetched = true;
+      const event = new window.Event('vite:preloadError', { cancelable: true });
+      event.payload = new Error(
+        'Failed to fetch dynamically imported module: /assets/Batch.OLD.js',
+      );
+      // Call this instance's handler: instances of earlier tests still listen.
+      listen.mock.calls.findLast(([type]) => type === event.type)[1](event);
+      throw event.payload;
+    };
+    await import('@/main.js');
+    bootstrap.resolveReady();
+    await vi.waitFor(() => expect(prefetched).toBe(true));
+    await flushPromises();
+    expect(assign).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="alert"]')).toBeNull();
   });
 });
