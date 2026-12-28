@@ -148,7 +148,15 @@
 </template>
 
 <script>
-import { ref, onMounted, computed, reactive, watch, inject } from 'vue';
+import {
+  ref,
+  onMounted,
+  onBeforeUnmount,
+  computed,
+  reactive,
+  watch,
+  inject,
+} from 'vue';
 import { logService } from '@/services/logService';
 import { fetchAllGeneScores } from '@/api/geneApi';
 import { API_CACHE_KEY } from '@/composables/useApiCache';
@@ -191,6 +199,10 @@ export default {
       { title: 'Gene Set', key: 'geneSet', sortable: true },
     ];
 
+    const controller = new AbortController();
+    const { signal } = controller;
+    onBeforeUnmount(() => controller.abort());
+
     // Fetch gene scores data
     const fetchGeneScores = async () => {
       try {
@@ -198,7 +210,8 @@ export default {
         loadingState.error = false;
         loadingState.errorMessage = '';
 
-        const response = await fetchAllGeneScores({ apiCache });
+        const response = await fetchAllGeneScores({ apiCache, signal });
+        if (signal.aborted) return;
 
         if (response.data) {
           allGenes.value = response.data;
@@ -209,6 +222,7 @@ export default {
           throw new Error('No data received');
         }
       } catch (error) {
+        if (signal.aborted) return;
         logService.error('Failed to fetch gene scores:', error);
         loadingState.error = true;
         loadingState.errorMessage = error.message || 'Unknown error';
@@ -336,8 +350,8 @@ export default {
       const rows = genesToDownload.map((gene) => [
         gene.symbol,
         formatHgncId(gene.hgncIdInt),
-        formatScore(gene.ngs),
-        gene.evidenceCount || 0,
+        gene.ngs,
+        gene.evidenceCount,
         formatGeneSet(gene.geneSet),
       ]);
 

@@ -223,7 +223,7 @@ describe('gene score table workflow', () => {
     await wrapper.vm.downloadGeneScores();
     const blob = URL.createObjectURL.mock.calls[0][0];
     expect(await blob.text()).toBe(
-      'Gene Symbol,HGNC ID,Nephro Candidate Gene Score,Evidence Count,Gene Set\nPKD1,HGNC:9008,0.90,7,Train',
+      'Gene Symbol,HGNC ID,Nephro Candidate Gene Score,Evidence Count,Gene Set\nPKD1,HGNC:9008,0.9,7,Train',
     );
     expect(downloads).toEqual([
       {
@@ -245,15 +245,15 @@ describe('gene score table workflow', () => {
     expect(sheet[1].map((cell) => cell.value)).toEqual([
       'PKD1',
       'HGNC:9008',
-      '0.90',
+      0.9,
       7,
       'Train',
     ]);
     expect(sheet[3].map((cell) => cell.value)).toEqual([
       'EXAMPLE',
       'N/A',
-      'N/A',
-      0,
+      'NA',
+      'NA',
       'None',
     ]);
     expect(downloads).toEqual([]);
@@ -266,7 +266,7 @@ describe('gene score table workflow', () => {
     expect(downloads).toHaveLength(1);
     expect(downloads[0].filename).toMatch(/\.csv$/);
     expect(await URL.createObjectURL.mock.calls[0][0].text()).toContain(
-      'COL4A5,HGNC:2207,0.60,2,Test',
+      'COL4A5,HGNC:2207,0.6,2,Test',
     );
   });
 
@@ -276,5 +276,26 @@ describe('gene score table workflow', () => {
     await wrapper.vm.downloadGeneScores();
     expect(downloads).toEqual([]);
     expect(URL.createObjectURL).not.toHaveBeenCalled();
+  });
+
+  it('exports full precision and keeps a measured zero distinct from missing evidence', async () => {
+    fetchAllGeneScores.mockResolvedValueOnce({
+      data: [{ ...genes[0], ngs: 0.123456 }, genes[2], genes[3]],
+    });
+    await mountTable();
+    await wrapper.vm.downloadGeneScores();
+    const csv = await URL.createObjectURL.mock.calls[0][0].text();
+    expect(csv).toContain('PKD1,HGNC:9008,0.123456,7,Train');
+    expect(csv).toContain('EXAMPLE,N/A,NA,NA,None');
+    expect(csv).toContain('LOW,HGNC:123,0,0,None');
+  });
+
+  it('aborts the download when the page is left', async () => {
+    fetchAllGeneScores.mockReturnValueOnce(new Promise(() => {}));
+    await mountTable();
+    const { signal } = fetchAllGeneScores.mock.lastCall[0];
+    expect(signal.aborted).toBe(false);
+    wrapper.unmount();
+    expect(signal.aborted).toBe(true);
   });
 });
