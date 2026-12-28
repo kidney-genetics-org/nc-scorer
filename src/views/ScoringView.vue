@@ -209,6 +209,7 @@ import {
   resolveInheritance,
   resolveScoreTier,
 } from '@/utils/scoringUtils.js';
+import { isSameAllele } from '@/utils/transcriptUtils.js';
 import {
   normalizeAssembly,
   UNSUPPORTED_ASSEMBLY_MESSAGE,
@@ -337,15 +338,36 @@ export default {
       return requiresSecondVariant.includes(inheritance.value);
     });
     /**
+     * An unannotated or intergenic variant reports the placeholder "N/A".
+     * Treating it as a symbol made the app request a gene literally named
+     * N/A and report "Gene score is unavailable" instead of saying that no
+     * gene could be resolved.
+     */
+    const cleanSymbol = (symbol) => {
+      const resolved = typeof symbol === 'string' ? symbol.trim() : '';
+      return /^n\/?a$/i.test(resolved) ? '' : resolved;
+    };
+    const secondGeneSymbol = computed(() =>
+      cleanSymbol(
+        scoreState.variantData?.secondVariantData?.prioritizedGeneSymbol,
+      ),
+    );
+    /** One allele entered twice, in whatever notation, is not a pair. */
+    const pairIsSameAllele = computed(() =>
+      isSameAllele(
+        scoreState.variantData?.geneSummary?.fullAnnotation,
+        scoreState.variantData?.secondVariantData?.geneSummary?.fullAnnotation,
+      ),
+    );
+    /**
      * Both alleles of a compound heterozygous case must lie in one gene.
      * VariantCard resolves each variant separately, so compare the two
      * prioritized symbols before the gene score of the first one is reused
      * for the pair.
      */
     const compoundGeneConflict = computed(() => {
-      const first = scoreState.variantData?.prioritizedGeneSymbol;
-      const second =
-        scoreState.variantData?.secondVariantData?.prioritizedGeneSymbol;
+      const first = cleanSymbol(scoreState.variantData?.prioritizedGeneSymbol);
+      const second = secondGeneSymbol.value;
       if (!first || !second) return null;
       return first === second ? null : { first, second };
     });
@@ -382,6 +404,9 @@ export default {
       if (isCompoundHet.value && !variantInput2.value.trim()) {
         return 'A second variant is required for this inheritance pattern. Use Edit Search to provide it.';
       }
+      if (isCompoundHet.value && pairIsSameAllele.value) {
+        return 'Both variants are the same allele, so they are not a compound heterozygous pair. Use Edit Search to correct the second variant, or select "Homozygous recessive" for a homozygous variant.';
+      }
       if (isCompoundHet.value && compoundGeneConflict.value) {
         const { first, second } = compoundGeneConflict.value;
         return `Both variants of a compound heterozygous assessment must affect the same gene, but they resolve to ${first} and ${second}. Only ${first} evidence would be scored. Use Edit Search to correct the second variant.`;
@@ -393,6 +418,8 @@ export default {
           return 'Variant score is unavailable. Use Edit Search to check the variant and try the assessment again.';
         if (!geneSymbol.value)
           return 'No gene could be resolved for this variant. A candidate score is unavailable; use Edit Search to check the variant and genome assembly.';
+        if (isCompoundHet.value && !secondGeneSymbol.value)
+          return 'No gene could be resolved for the second variant, so the two variants cannot be confirmed to affect the same gene. A candidate score is unavailable; use Edit Search to check the second variant and genome assembly.';
       }
       if (scoreState.geneData && scoreState.geneScore === null) {
         return 'Gene score is unavailable. Use Edit Search to try the assessment again.';
@@ -421,12 +448,7 @@ export default {
       if (Array.isArray(sym)) {
         sym = sym[0];
       }
-      const resolved = typeof sym === 'string' ? sym.trim() : '';
-      // An unannotated or intergenic variant reports the placeholder "N/A".
-      // Treating it as a symbol made the app request a gene literally named
-      // N/A and report "Gene score is unavailable" instead of saying that no
-      // gene could be resolved.
-      return /^n\/?a$/i.test(resolved) ? '' : resolved;
+      return cleanSymbol(sym);
     });
 
     // Use the reactive state value directly for gene score

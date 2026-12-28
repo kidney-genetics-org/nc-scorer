@@ -294,6 +294,30 @@ describe('VariantCard Component (VariantCard.vue)', () => {
         variant2: 'chr16-2139000-A-G',
       }),
     );
+    // ScoringView compares the two alleles through these annotations.
+    expect(emitted[0][0].geneSummary.fullAnnotation.variantKey).toBe(
+      'chr16-2138714-C-T',
+    );
+    expect(
+      emitted[0][0].secondVariantData.geneSummary.fullAnnotation.variantKey,
+    ).toBe('chr16-2139000-A-G');
+  });
+
+  it('reports nothing for a pair until the second variant has loaded', async () => {
+    let finishSecond;
+    queryVariant
+      .mockResolvedValueOnce({ data: createMockVariantResult('16-1-C-T') })
+      .mockReturnValueOnce(new Promise((resolve) => (finishSecond = resolve)));
+    const wrapper = mountWithPlugins(VariantCard, {
+      props: { variantInput: '16-1-C-T', variantInput2: '16-2-A-G' },
+      global: { provide: { retryState: createMockRetryState() } },
+    });
+    await flushPromises();
+    expect(wrapper.emitted('variant-score-updated')).toBeUndefined();
+    finishSecond({ data: createMockVariantResult('16-2-A-G') });
+    await flushPromises();
+    expect(wrapper.emitted('variant-score-updated')).toHaveLength(1);
+    wrapper.unmount();
   });
 
   it('updates second-variant evidence when its tab and transcript selection change', async () => {
