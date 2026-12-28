@@ -1,6 +1,6 @@
 // tests/unit/composables/useApiCache.test.js
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { createApp, ref } from 'vue';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { createApp, isReactive, ref } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { API_CACHE_KEY, useApiCache } from '@/composables/useApiCache.js';
 
@@ -219,6 +219,75 @@ describe('API Cache Composable (useApiCache.js)', () => {
       expect(rawStorage).toBeDefined();
       const parsed = JSON.parse(rawStorage);
       expect(parsed['variant-1'].data).toEqual({ id: 'var1' });
+    });
+  });
+
+  describe('storage pressure', () => {
+    const STORAGE_KEY = 'nc-scorer-api-cache-v3';
+    const persisted = () =>
+      Object.keys(JSON.parse(sessionStorage.getItem(STORAGE_KEY)));
+    const failWrites = (name, times) => {
+      for (let i = 0; i < times; i++) {
+        sessionStorage.setItem.mockImplementationOnce(() => {
+          throw new DOMException('Write failed', name);
+        });
+      }
+    };
+
+    afterEach(() => vi.useRealTimers());
+
+    it('evicts expired entries whenever it saves', () => {
+      vi.useFakeTimers();
+      const apiCache = useApiCache();
+      apiCache.setCachedItem('variant-old', { v: 1 }, 1000);
+      vi.advanceTimersByTime(1000);
+      apiCache.setCachedItem('variant-new', { v: 2 });
+      expect(persisted()).toEqual(['variant-new']);
+      expect(apiCache.getCacheStats().itemCount).toBe(1);
+    });
+
+    it('drops the oldest persisted entries until a full storage accepts the write', () => {
+      vi.useFakeTimers();
+      const apiCache = useApiCache();
+      for (const key of ['a', 'b', 'c']) {
+        apiCache.setCachedItem(key, { key });
+        vi.advanceTimersByTime(1);
+      }
+      failWrites('QuotaExceededError', 2);
+      apiCache.setCachedItem('d', { key: 'd' });
+      expect(persisted()).toEqual(['c', 'd']);
+      // Storage space is the constraint, so memory still serves the entry.
+      expect(apiCache.getCachedItem('a').data).toEqual({ key: 'a' });
+    });
+
+    it('gives up after a bounded number of writes', () => {
+      const apiCache = useApiCache();
+      for (let i = 0; i < 20; i++) apiCache.setCachedItem(`k${i}`, i);
+      sessionStorage.setItem.mockClear();
+      failWrites('QuotaExceededError', 11);
+      apiCache.setCachedItem('last', 1);
+      expect(sessionStorage.setItem).toHaveBeenCalledTimes(11);
+      expect(apiCache.getCachedItem('last').data).toBe(1);
+    });
+
+    it('does not evict entries when storage is blocked rather than full', () => {
+      const apiCache = useApiCache();
+      apiCache.setCachedItem('a', 1);
+      failWrites('SecurityError', 1);
+      apiCache.setCachedItem('b', 2);
+      apiCache.setCachedItem('c', 3);
+      expect(persisted()).toEqual(['a', 'b', 'c']);
+    });
+
+    it('does not proxy payloads, whether stored now or restored', () => {
+      useApiCache().setCachedItem('gene-PKD1', { rows: [{ symbol: 'PKD1' }] });
+      const cache = useApiCache();
+      cache.setCachedItem('gene-PKD2', { rows: [{ symbol: 'PKD2' }] });
+      for (const key of ['gene-PKD1', 'gene-PKD2']) {
+        expect(isReactive(cache.getCachedItem(key).data)).toBe(false);
+      }
+      cache.setCachedItem('empty', null);
+      expect(cache.getCachedItem('empty').data).toBeNull();
     });
   });
 
