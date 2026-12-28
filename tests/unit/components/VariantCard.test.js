@@ -775,6 +775,19 @@ describe('VariantCard Component (VariantCard.vue)', () => {
     wrapper.unmount();
   });
 
+  it('says which allele of an rsID was scored', async () => {
+    const result = createMockVariantResult('11-5227002-T-A');
+    const [first] = result.annotationData;
+    result.annotationData = ['11-5227002-T-A', '11-5227002-T-C'].map(
+      (variantKey) => ({ ...first, originalInput: 'rs334', variantKey }),
+    );
+    queryVariant.mockResolvedValueOnce({ data: result });
+    const wrapper = mountCard({ variantInput: 'rs334' });
+    await flushPromises();
+    expect(wrapper.text()).toContain('Only 11-5227002-T-A was scored');
+    wrapper.unmount();
+  });
+
   it('says when another transcript version was scored', async () => {
     queryVariant.mockResolvedValueOnce({
       data: createMockVariantResult('16-2138714-C-T'),

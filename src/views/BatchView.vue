@@ -355,6 +355,7 @@ import {
   resolveInheritance,
   resolveScoreTier,
 } from '@/utils/scoringUtils.js';
+import { getAlleleNotice } from '@/utils/transcriptUtils.js';
 import { normalizeVariant, validateVariant } from '@/utils/validationUtils.js';
 import {
   baseScores,
@@ -594,9 +595,16 @@ function addTranscriptNotice(row, scoredAs) {
  * Copy one annotation result onto its row, or mark the row failed.
  * @param {BatchRow} row - The row being scored.
  * @param {Object} annotation - Annotation entry returned for the variant.
+ * @param {Object[]} [annotations] - All annotations of the response.
+ * @param {string} [submitted] - Variant as sent for analysis.
  * @returns {void}
  */
-function assignAnnotationToRow(row, annotation) {
+function assignAnnotationToRow(
+  row,
+  annotation,
+  annotations,
+  submitted = row.normalizedVariant,
+) {
   if (!annotation) {
     row.error = 'No annotation data found in response';
     row.status = 'failed';
@@ -625,6 +633,7 @@ function assignAnnotationToRow(row, annotation) {
     (tc) => tc?.given_ref && tc.used_ref && tc.given_ref !== tc.used_ref,
   );
   if (mismatch) addReferenceNotice(row, mismatch.given_ref, mismatch.used_ref);
+  addNotice(row, getAlleleNotice(annotations, submitted));
 }
 
 async function processVariants() {
@@ -779,7 +788,7 @@ async function processVariants() {
       }
 
       const annotation = responseData.annotationData?.[0];
-      assignAnnotationToRow(row, annotation);
+      assignAnnotationToRow(row, annotation, responseData.annotationData);
       addTranscriptNotice(
         row,
         variantResult.transcriptVersionFallback?.fallbackVariant,
@@ -873,7 +882,7 @@ async function processVariants() {
             let singleData = singleResult?.data;
             if (Array.isArray(singleData)) singleData = singleData[0];
             const anno = singleData?.annotationData?.[0] || singleData;
-            assignAnnotationToRow(row, anno);
+            assignAnnotationToRow(row, anno, singleData?.annotationData);
             addTranscriptNotice(
               row,
               singleResult.transcriptVersionFallback?.fallbackVariant,
@@ -952,7 +961,7 @@ async function processVariants() {
         }
 
         if (matchedAnno) {
-          assignAnnotationToRow(row, matchedAnno);
+          assignAnnotationToRow(row, matchedAnno, annotations);
         } else {
           row.error =
             'No matching annotation data returned for this variant in batch response';
@@ -981,7 +990,12 @@ async function processVariants() {
           if (Array.isArray(fbData)) fbData = fbData[0];
           const fbAnno = fbData?.annotationData?.[0] || fbData;
           row.error = '';
-          assignAnnotationToRow(row, fbAnno);
+          assignAnnotationToRow(
+            row,
+            fbAnno,
+            fbData?.annotationData,
+            unversioned,
+          );
           addTranscriptNotice(row, unversioned);
         } catch {
           // Keep original error if fallback also fails

@@ -9,9 +9,10 @@ import { normalizeAssembly } from '@/utils/assemblyUtils.js';
 // Only cache coordinates returned by the API. Legacy caches contained
 // unverified shortcuts (v1) and gene symbols picked alphabetically across all
 // overlapping transcripts instead of the prioritized one (v2), and coordinates
-// of a substituted transcript version (v3), so their persisted entries must not
+// of a substituted transcript version (v3), and one random allele of an rsID
+// with several (v4), so their persisted entries must not
 // be reused.
-const STORAGE_KEY = 'nc_scorer_coordinate_lru_cache_v4';
+const STORAGE_KEY = 'nc_scorer_coordinate_lru_cache_v5';
 const MAX_ENTRIES = 500;
 const VCF_PATTERN =
   /^(?:chr)?(?:[1-9]|1\d|2[0-2]|X|Y|M|MT)-[1-9]\d*-[ACGTN]+-[ACGTN]+$/i;

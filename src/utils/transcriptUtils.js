@@ -37,6 +37,27 @@ export function isSameAllele(first, second) {
 }
 
 /**
+ * Say which allele was scored when the submitted identifier has several, as most
+ * rsIDs and protein changes do. Only the first annotation of an input is scored.
+ *
+ * @param {Object[]|undefined} annotations - Annotations of the whole response.
+ * @param {string} submitted - Identifier as sent for analysis.
+ * @returns {string} The notice, or '' when there is one allele.
+ */
+export function getAlleleNotice(annotations, submitted) {
+  const alleles = [
+    ...new Set(
+      (annotations ?? [])
+        .filter((annotation) => annotation?.originalInput === submitted)
+        .map((annotation) => annotation.variantKey)
+        .filter(Boolean),
+    ),
+  ];
+  if (alleles.length < 2) return '';
+  return `${submitted} stands for several alleles: ${alleles.join(', ')}. Only ${alleles[0]} was scored; enter the coordinates of the allele you mean.`;
+}
+
+/**
  * Prioritizes transcripts based on:
  * 1. MANE Select transcript status
  * 2. Impact severity (HIGH > MODERATE > LOW > MODIFIER)

@@ -4,7 +4,7 @@ Open the [NC-Scorer application](https://nc-scorer.kidney-genetics.org/), or use
 
 ## Score a variant
 
-1. Enter a variant in VCF-style notation, such as `1-55051215-G-GA`, or HGVS notation, such as `NM_001009944.3:c.11935C>T`.
+1. Enter a variant in VCF-style notation, such as `1-55051215-G-GA`, or HGVS notation, such as `NM_001009944.3:c.11935C>T`. A protein change can stand for several DNA changes; the app scores the first one and names it, so enter coordinates to choose another.
 2. Choose the genome assembly: **GRCh38 / hg38** or **GRCh37 / hg19**. It must match your variant coordinates.
 3. Select the inheritance pattern. For compound heterozygous analysis, enter the required second variant. Both variants must resolve to the same gene and must be different alleles; otherwise the page explains the problem and shows no score. The same allele is recognised across notations. Enter a homozygous variant once, under **Homozygous recessive**.
 4. If a segregation field appears, enter a **p-value** from **0 to 1**, or leave it blank when unknown.

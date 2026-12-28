@@ -946,6 +946,35 @@ describe('batch notices', () => {
   );
 });
 
+describe('batch identifiers with several alleles', () => {
+  it.each([
+    ['one-row', 'NP_000537.3:p.Met237Ile'],
+    ['batch', 'NP_000537.3:p.Met237Ile\n17-7674252-C-G'],
+  ])('says which allele the %s path scored', async (_path, input) => {
+    const [scored] = annotation().data.annotationData;
+    queryVariant.mockResolvedValue({
+      data: {
+        annotationData: [
+          ['NP_000537.3:p.Met237Ile', '17-7674252-C-A'],
+          ['NP_000537.3:p.Met237Ile', '17-7674252-C-G'],
+          ['17-7674252-C-G', '17-7674252-C-G'],
+        ].map(([originalInput, variantKey]) => ({
+          ...scored,
+          originalInput,
+          variantKey,
+        })),
+      },
+    });
+    const wrapper = mountBatch();
+    wrapper.vm.variantsInput = input;
+    await wrapper.vm.processVariants();
+    const [protein, coordinates] = wrapper.vm.batchResults;
+    expect(protein.notice).toContain('Only 17-7674252-C-A was scored');
+    if (coordinates) expect(coordinates.notice).toBe('');
+    wrapper.unmount();
+  });
+});
+
 describe('batch recovery behaviour', () => {
   beforeEach(() => {
     vi.clearAllMocks();

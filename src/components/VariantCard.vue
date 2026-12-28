@@ -515,6 +515,7 @@ import { getPrioritizedGeneSymbol } from '@/utils/geneSymbolUtils.js';
 import {
   prioritizeTranscript,
   formatTranscriptOptions,
+  getAlleleNotice,
 } from '@/utils/transcriptUtils.js';
 import { scoreInterpretationConfig } from '@/config/scoreInterpretationConfig.js';
 import { API_CACHE_KEY } from '@/composables/useApiCache';
@@ -1107,10 +1108,15 @@ export default {
         logService.debug('Final structured response:', responseData);
         resultRef.value = responseData;
         const scoredAs = response.transcriptVersionFallback?.fallbackVariant;
-        if (scoredAs) {
+        const { annotationData } = responseData;
+        transcriptNoticeRef.value = [
+          getAlleleNotice(annotationData, annotationData[0]?.originalInput),
           // Same wording as the batch notes.
-          transcriptNoticeRef.value = `Scored as ${scoredAs}: the submitted transcript version could not be resolved, so the current version of that transcript was annotated.`;
-        }
+          scoredAs &&
+            `Scored as ${scoredAs}: the submitted transcript version could not be resolved, so the current version of that transcript was annotated.`,
+        ]
+          .filter(Boolean)
+          .join(' ');
 
         // Set cache indicator if data was from cache
         if (response.source && response.source.fromCache) {
