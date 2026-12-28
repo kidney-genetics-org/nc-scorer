@@ -360,4 +360,50 @@ describe('queryVariant', () => {
       }),
     );
   });
+
+  it.each([
+    [
+      'an annotation error',
+      [{ variantKey: '1-100-A-G', error: 'No annotation returned' }],
+    ],
+    ['no annotation', []],
+  ])('does not cache a response with %s', async (_name, annotationData) => {
+    const apiCache = useApiCache();
+    const response = { variantKey: '1-100-A-G', annotationData };
+    variantLinker.analyzeVariant.mockResolvedValueOnce(response);
+    const first = await queryVariant('NM_TEST:c.1A>G', { apiCache });
+    expect(first.data).toEqual(response);
+    expect(coordinateCache.getVcf('NM_TEST:c.1A>G')).toBeNull();
+    const second = await queryVariant('NM_TEST:c.1A>G', { apiCache });
+    expect(second.source.fromCache).toBe(false);
+    expect(variantLinker.analyzeVariant).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports a transcript version fallback on fresh and cached results', async () => {
+    const apiCache = useApiCache();
+    const fallback = {
+      originalVariant: 'NM_TEST.9:c.1A>G',
+      fallbackVariant: 'NM_TEST:c.1A>G',
+      reason: 'Transcript version caused Variant Recoder failure',
+    };
+    variantLinker.analyzeVariant.mockResolvedValueOnce({
+      meta: { transcriptVersionFallback: fallback },
+      annotationData: [{ variantKey: '1-100-A-G' }],
+    });
+    const fresh = await queryVariant('NM_TEST.9:c.1A>G', { apiCache });
+    const cached = await queryVariant('NM_TEST.9:c.1A>G', { apiCache });
+    expect(cached.source.fromCache).toBe(true);
+    expect(fresh.transcriptVersionFallback).toEqual(fallback);
+    expect(cached.transcriptVersionFallback).toEqual(fallback);
+    // A coordinate shortcut would skip the recoder and lose the warning.
+    expect(coordinateCache.getVcf('NM_TEST.9:c.1A>G')).toBeNull();
+  });
+
+  it('reports no fallback when the submitted transcript was resolved', async () => {
+    const apiCache = useApiCache();
+    for (let i = 0; i < 2; i++) {
+      const result = await queryVariant('1-100-A-G', { apiCache });
+      expect(result.transcriptVersionFallback).toBeNull();
+    }
+  });
 });

@@ -6,16 +6,21 @@ import { coordinateCache } from '@/services/coordinateCache.js';
 import { fetchGeneDetails } from '@/api/geneApi.js';
 import { getPrioritizedGeneSymbol } from '@/utils/geneSymbolUtils.js';
 import {
+  getEnsemblBaseUrl,
   normalizeAssembly,
   UNSUPPORTED_ASSEMBLY_MESSAGE,
 } from '@/utils/assemblyUtils.js';
 
-// NOTE: Base URL is now set dynamically in each queryVariant call
-// This allows for genome assembly selection (GRCh37 vs GRCh38)
 import variableAssignmentConfig from '@/config/scoring/nephro_variant_score/variable_assignment_config.json';
 import formulaConfig from '@/config/scoring/nephro_variant_score/formula_config.json';
 
 let variantLinkerModule;
+
+/** Read variant-linker's transcript version fallback notice, or null. */
+function getTranscriptVersionFallback(result) {
+  const item = Array.isArray(result) ? result[0] : result;
+  return item?.meta?.transcriptVersionFallback ?? null;
+}
 
 /**
  * Query variant-linker to analyze a genetic variant.
@@ -38,7 +43,9 @@ let variantLinkerModule;
  * @param {import('@/types.js').RetryState} [options.retryState] - External state object to track retries.
  * @param {number} [options.maxRetries=2] - Retry budget owned by this module; variant-linker itself performs a single attempt.
  * @param {Object} [options.requestOptions] - Extra request options forwarded to variant-linker.
- * @returns {Promise<Object|string>} The result of the variant analysis. Returns object/array for JSON or string for other formats.
+ * @returns {Promise<Object>} `{ data, source, transcriptVersionFallback }`. `data` is an object/array for JSON or a string
+ *   for other formats. `transcriptVersionFallback` is `{ originalVariant, fallbackVariant, reason }` when the submitted
+ *   transcript version was replaced, otherwise null.
  * @throws {Error} If analyzeVariant is not a function on the variant-linker module.
  */
 export async function queryVariant(variantInput, options = {}) {
@@ -77,22 +84,7 @@ export async function queryVariant(variantInput, options = {}) {
     notifySuccess = (message) => console.debug(`Success: ${message}`);
   }
 
-  // **Dynamic URL Configuration based on assembly selection**
-  const isLocalOrDev =
-    import.meta.env.DEV ||
-    (typeof window !== 'undefined' &&
-      (window.location.hostname === 'localhost' ||
-        window.location.hostname === '127.0.0.1'));
-  let baseUrl;
-
-  if (isLocalOrDev) {
-    baseUrl = assembly === 'GRCh37' ? '/ensembl_grch37' : '/ensembl';
-  } else {
-    baseUrl =
-      assembly === 'GRCh37'
-        ? 'https://grch37.rest.ensembl.org'
-        : 'https://rest.ensembl.org';
-  }
+  const baseUrl = getEnsemblBaseUrl(assembly);
 
   // The Vite adapter consumes this internal option before serializing the query.
   // Keep routing local to each analysis, including overlapping assembly requests.
@@ -148,7 +140,12 @@ export async function queryVariant(variantInput, options = {}) {
     const cachedResult = apiCache.getCachedItem(cacheKey);
 
     if (cachedResult) {
-      return cachedResult; // Returns {data, source} object
+      return {
+        ...cachedResult,
+        transcriptVersionFallback: getTranscriptVersionFallback(
+          cachedResult.data,
+        ),
+      };
     }
   }
 
@@ -228,6 +225,8 @@ export async function queryVariant(variantInput, options = {}) {
         });
       }
 
+      const transcriptVersionFallback = getTranscriptVersionFallback(result);
+
       // Store successful result in cache and get response with source info (only for single variants)
       if (result && !isBatchRequest) {
         // If accelerated from HGVS to VCF, attach original notation metadata
@@ -266,8 +265,21 @@ export async function queryVariant(variantInput, options = {}) {
         }
         const geneSymbol = typeof rawGene === 'string' ? rawGene.trim() : null;
 
+        // A 200 response can still report a failed annotation. Caching it would
+        // repeat that failure instead of letting the user try again.
+        const items = Array.isArray(result) ? result : [result];
+        const isCacheable =
+          !skipCache &&
+          items.length > 0 &&
+          !items.some(
+            (item) =>
+              item?.error ||
+              item?.annotationData?.length === 0 ||
+              item?.annotationData?.some((annotation) => annotation?.error),
+          );
+
         const resolvedKeys = new Set(
-          (Array.isArray(result) ? result : [result])
+          items
             .flatMap((item) => item?.annotationData || [])
             .map((annotation) => annotation?.variantKey)
             .filter(Boolean),
@@ -275,9 +287,12 @@ export async function queryVariant(variantInput, options = {}) {
         const hasSingleResolution =
           (!Array.isArray(result) || result.length === 1) &&
           resolvedKeys.size <= 1;
+        // A coordinate shortcut skips the recoder, so it would hide a
+        // transcript version fallback on the next query.
         if (
-          !skipCache &&
+          isCacheable &&
           toValue(apiCache?.cacheEnabled) !== false &&
+          !transcriptVersionFallback &&
           vcfKey &&
           hasSingleResolution
         ) {
@@ -287,21 +302,15 @@ export async function queryVariant(variantInput, options = {}) {
           }
         }
 
-        if (!skipCache && apiCache) {
-          if (cacheKey) {
-            apiCache.setCachedItem(cacheKey, result, cacheTTL);
-          }
-          return {
-            data: result,
-            source: { fromCache: false, accelerated: isAccelerated },
-          };
+        if (isCacheable && cacheKey) {
+          apiCache.setCachedItem(cacheKey, result, cacheTTL);
         }
       }
 
-      // If skipCache is true or it's a batch request, return result with source info
       return {
         data: result,
         source: { fromCache: false, accelerated: isAccelerated },
+        transcriptVersionFallback,
       };
     },
     {

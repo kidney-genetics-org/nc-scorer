@@ -25,10 +25,13 @@ Analyzes genetic variants with comprehensive annotations.
   - `onSuccess` (Function) - Success callback
   - `apiCache` (Object) - API cache instance
 
-**Returns:** `Promise<Object|string>`
+**Returns:** `Promise<Object>`
 
-- JSON format: Object with `data` and `source`
-- Other formats: String representation
+- `data` - Annotations for JSON, or a string for other formats
+- `source` - Whether the result came from the cache
+- `transcriptVersionFallback` - `{ originalVariant, fallbackVariant, reason }`
+  when the submitted transcript version could not be resolved and was replaced,
+  otherwise `null`
 
 **Usage:**
 
