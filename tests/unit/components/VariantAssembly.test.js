@@ -5,6 +5,9 @@ import VariantCard from '@/components/VariantCard.vue';
 import { queryVariant } from '@/api/variantApi';
 
 vi.mock('@/api/variantApi', () => ({ queryVariant: vi.fn() }));
+vi.mock('@/api/referenceApi.js', () => ({
+  checkReferenceAllele: vi.fn(async () => null),
+}));
 it('uses the annotation assembly for genomic summary and UCSC links', async () => {
   vi.mocked(queryVariant).mockResolvedValue({
     data: {

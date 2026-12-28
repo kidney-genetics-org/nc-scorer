@@ -265,6 +265,14 @@ describe('Gene search', () => {
       wrapper.unmount();
     });
   });
+  it('aborts the index download when it is unmounted', () => {
+    fetchIndices.mockReturnValueOnce(new Promise(() => {}));
+    const wrapper = render();
+    const { signal } = fetchIndices.mock.lastCall[0];
+    expect(signal.aborted).toBe(false);
+    wrapper.unmount();
+    expect(signal.aborted).toBe(true);
+  });
   it('reports a synchronous navigation failure', async () => {
     push.mockImplementationOnce(() => {
       throw new Error('Navigation unavailable');

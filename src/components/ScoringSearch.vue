@@ -55,7 +55,7 @@
       type="number"
       min="0"
       max="1"
-      step="0.01"
+      step="any"
       variant="outlined"
       :rules="segregationRules"
       id="segregation-probability-input"
@@ -107,6 +107,7 @@ import {
   validateSegregation,
   normalizeVariant,
 } from '@/utils/validationUtils';
+import { normalizeAssembly } from '@/utils/assemblyUtils';
 
 const router = useRouter();
 const route = useRoute();
@@ -143,9 +144,8 @@ const segregation = ref(
   scalar(route.query.segregation ?? route.params.segregation),
 );
 const assembly = ref(
-  scalar(route.query.assembly ?? route.params.assembly) === 'GRCh37'
-    ? 'GRCh37'
-    : 'GRCh38',
+  normalizeAssembly(scalar(route.query.assembly ?? route.params.assembly)) ??
+    'GRCh38',
 );
 const assemblyOptions = [
   { title: 'GRCh38 / hg38', value: 'GRCh38' },

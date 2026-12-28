@@ -49,7 +49,7 @@
 </template>
 
 <script>
-import { ref, onMounted, computed, inject } from 'vue';
+import { ref, onMounted, onBeforeUnmount, computed, inject } from 'vue';
 import { logService } from '@/services/logService';
 import { useRouter } from 'vue-router';
 import { fetchGeneSearchIndices, normalizeGeneSymbol } from '@/api/geneApi.js';
@@ -144,11 +144,16 @@ export default {
       return buckets.flat().slice(0, SUGGESTION_LIMIT);
     });
 
+    const controller = new AbortController();
+    const { signal } = controller;
+    onBeforeUnmount(() => controller.abort());
+
     // Load both symbol and HGNC indices
     const loadIndices = async () => {
       isLoading.value = true;
       try {
-        const result = await fetchGeneSearchIndices({ apiCache });
+        const result = await fetchGeneSearchIndices({ apiCache, signal });
+        if (signal.aborted) return;
 
         hgncToSymbolMap.value = result.hgncToSymbolMap || {};
 
@@ -165,6 +170,7 @@ export default {
           `Loaded ${result.combinedItems.length} genes for search`,
         );
       } catch (err) {
+        if (signal.aborted) return;
         logService.error('Error loading gene search indices:', err);
         error.value = err;
       } finally {

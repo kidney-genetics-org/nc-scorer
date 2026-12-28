@@ -1,13 +1,19 @@
 // tests/unit/components/VariantCard.test.js
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
+import { reactive } from 'vue';
 import VariantCard from '@/components/VariantCard.vue';
 import { queryVariant } from '@/api/variantApi.js';
+import { checkReferenceAllele } from '@/api/referenceApi.js';
 import { mountWithPlugins } from '../../utils/testUtils.js';
 
 // Mock queryVariant
 vi.mock('@/api/variantApi.js', () => ({
   queryVariant: vi.fn(),
+}));
+
+vi.mock('@/api/referenceApi.js', () => ({
+  checkReferenceAllele: vi.fn(async () => null),
 }));
 
 describe('VariantCard Component (VariantCard.vue)', () => {
@@ -52,22 +58,23 @@ describe('VariantCard Component (VariantCard.vue)', () => {
     ],
   });
 
-  const createMockRetryState = () => ({
-    retryStates: {
-      variant: {
-        attempts: 0,
-        inProgress: false,
-        component: '',
-        reset: vi.fn(),
+  const createMockRetryState = () =>
+    reactive({
+      retryStates: {
+        variant: {
+          attempts: 0,
+          inProgress: false,
+          component: '',
+          reset: vi.fn(),
+        },
+        variant2: {
+          attempts: 0,
+          inProgress: false,
+          component: '',
+          reset: vi.fn(),
+        },
       },
-      variant2: {
-        attempts: 0,
-        inProgress: false,
-        component: '',
-        reset: vi.fn(),
-      },
-    },
-  });
+    });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -636,4 +643,156 @@ describe('VariantCard Component (VariantCard.vue)', () => {
     expect(emitted.prioritizedHgncId).toBe('HGNC:9008');
     wrapper.unmount();
   });
+
+  const mountCard = (props = {}, retryState = createMockRetryState()) =>
+    mountWithPlugins(VariantCard, {
+      props: { variantInput: '16-2138714-C-T', ...props },
+      global: { provide: { retryState } },
+    });
+
+  describe('reference check against the selected assembly', () => {
+    it('warns about the other assembly without delaying or changing the score', async () => {
+      let finishCheck;
+      checkReferenceAllele.mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishCheck = resolve;
+        }),
+      );
+      queryVariant.mockResolvedValueOnce({
+        data: createMockVariantResult('16-2138714-C-T'),
+      });
+      const wrapper = mountCard();
+      await flushPromises();
+      expect(wrapper.emitted('variant-score-updated').at(-1)[0].score).toBe(
+        0.75,
+      );
+      expect(wrapper.text()).not.toContain('Reference allele mismatch');
+      finishCheck({ given: 'C', expected: 'G' });
+      await flushPromises();
+      expect(wrapper.text()).toContain('Reference allele mismatch');
+      expect(wrapper.text()).toContain('GRCh37');
+      expect(wrapper.emitted('variant-score-updated')).toHaveLength(1);
+      expect(checkReferenceAllele).toHaveBeenCalledWith(
+        '16-2138714-C-T',
+        'GRCh38',
+        { signal: expect.any(AbortSignal) },
+      );
+      wrapper.unmount();
+    });
+
+    it('shows each compound mismatch on its own tab', async () => {
+      checkReferenceAllele
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ given: 'A', expected: 'G' });
+      queryVariant.mockResolvedValue({
+        data: createMockVariantResult('16-2138714-C-T'),
+      });
+      const wrapper = mountCard({ variantInput2: '16-2139000-A-G' });
+      await flushPromises();
+      expect(wrapper.text()).not.toContain('Reference allele mismatch');
+      await wrapper.findAll('[role="tab"]')[1].trigger('click');
+      expect(wrapper.text()).toContain('Reference allele mismatch');
+      wrapper.unmount();
+    });
+  });
+
+  it('aborts its requests on unmount and ignores their late callbacks', async () => {
+    const retryState = createMockRetryState();
+    let options;
+    let fail;
+    queryVariant.mockImplementationOnce((_variant, received) => {
+      options = received;
+      return new Promise((_resolve, reject) => {
+        fail = reject;
+      });
+    });
+    const wrapper = mountCard({}, retryState);
+    wrapper.unmount();
+    expect(options.signal.aborted).toBe(true);
+    expect(checkReferenceAllele.mock.calls[0][2].signal.aborted).toBe(true);
+
+    // The next card now owns the shared retry state.
+    const { variant } = retryState.retryStates;
+    options.onRetry(new Error('503'), 1);
+    expect(variant).toMatchObject({ attempts: 0, inProgress: false });
+    variant.inProgress = true;
+    fail(new Error('canceled'));
+    await flushPromises();
+    expect(variant.inProgress).toBe(true);
+  });
+
+  it('shows the Ensembl reason and no retry badge for a rejected request', async () => {
+    queryVariant.mockImplementationOnce(async (_variant, { retryState }) => {
+      // retryWithBackoff counts the first failure as an attempt.
+      if (retryState) retryState.attempts = 1;
+      throw Object.assign(new Error('Request failed with status code 400'), {
+        response: { status: 400, data: { error: 'Unable to parse HGVS' } },
+      });
+    });
+    const wrapper = mountCard();
+    await flushPromises();
+    expect(wrapper.text()).toContain('Unable to parse HGVS');
+    expect(wrapper.html()).not.toContain('Retried');
+    wrapper.unmount();
+  });
+
+  it('explains exhausted retries after the three attempts queryVariant makes', async () => {
+    queryVariant.mockImplementationOnce(async (_variant, { onRetry }) => {
+      onRetry(new Error('503'), 1);
+      onRetry(new Error('503'), 2);
+      throw new Error('Request failed with status code 503');
+    });
+    const wrapper = mountCard();
+    await flushPromises();
+    expect(wrapper.text()).toContain(
+      'Failed to load variant data after multiple attempts',
+    );
+    expect(wrapper.html()).toContain('Retried 2 times');
+    wrapper.unmount();
+  });
+
+  it('says when another transcript version was scored', async () => {
+    queryVariant.mockResolvedValueOnce({
+      data: createMockVariantResult('16-2138714-C-T'),
+      transcriptVersionFallback: {
+        originalVariant: 'NM_001009944.99:c.11935C>T',
+        fallbackVariant: 'NM_001009944:c.11935C>T',
+        reason: 'Transcript version caused Variant Recoder failure',
+      },
+    });
+    const wrapper = mountCard({ variantInput: 'NM_001009944.99:c.11935C>T' });
+    await flushPromises();
+    const notice = 'Scored as NM_001009944:c.11935C>T:';
+    expect(wrapper.text()).toContain(notice);
+    expect(
+      wrapper.emitted('variant-score-updated').at(-1)[0].transcriptNotice,
+    ).toContain(notice);
+    wrapper.unmount();
+  });
+
+  it.each([
+    ['GRCh37', 'https://grch37.ensembl.org/'],
+    ['GRCh38', 'https://ensembl.org/'],
+  ])(
+    'links %s genes and transcripts to the matching Ensembl site',
+    async (assembly, site) => {
+      queryVariant.mockResolvedValueOnce({
+        data: createMockVariantResult('16-2138714-C-T'),
+      });
+      const wrapper = mountCard({ assembly });
+      await flushPromises();
+      wrapper.findComponent({ name: 'VSelect' }).vm.menu = true;
+      await flushPromises();
+      const links = [...document.querySelectorAll('a')]
+        .concat(wrapper.findAll('a').map((link) => link.element))
+        .map((link) => link.getAttribute('href') ?? '')
+        .filter((href) => /(Gene|Transcript)\/Summary/.test(href));
+      // Gene row, transcript row and transcript menu entry.
+      expect(new Set(links).size).toBe(2);
+      expect(links.length).toBeGreaterThanOrEqual(3);
+      expect(links.every((href) => href.startsWith(site))).toBe(true);
+      wrapper.unmount();
+      document.body.innerHTML = '';
+    },
+  );
 });

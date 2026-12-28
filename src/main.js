@@ -158,20 +158,33 @@ function recoverFromChunkError(error, targetPath) {
 // missing. Only in-tab navigations after boot can be hitting a stale manifest.
 let mounted = false;
 
+// Vite reports a stale chunk before the router does, and its event does not
+// say which route was being opened.
+let pendingTarget = null;
+router.beforeEach((to) => {
+  pendingTarget = to.fullPath;
+});
+
 router.onError((error, to) => {
+  if (pendingTarget === to?.fullPath) pendingTarget = null;
   const target = to?.fullPath || window.location.pathname;
   if (mounted && recoverFromChunkError(error, target)) return;
   notifyLoadFailure();
 });
 
 // A completed navigation proves the chunks for this deploy are reachable.
-router.afterEach(() => writeReloadGuard(null));
+router.afterEach((to) => {
+  writeReloadGuard(null);
+  // A superseded navigation also ends here; keep the newer one's target.
+  if (pendingTarget === to.fullPath) pendingTarget = null;
+});
 
 // Vite raises this when a <link rel="modulepreload"> for a replaced chunk 404s.
 window.addEventListener('vite:preloadError', (event) => {
   event.preventDefault?.();
   if (!mounted) return;
-  const target = window.location.pathname + window.location.search;
+  const target =
+    pendingTarget ?? window.location.pathname + window.location.search;
   if (!recoverFromChunkError(event.payload, target)) notifyLoadFailure();
 });
 

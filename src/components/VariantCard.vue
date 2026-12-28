@@ -146,18 +146,26 @@
         variant="tonal"
         class="mb-3"
       >
-        Reference allele mismatch: the annotation reports the submitted
-        reference allele
+        Reference allele mismatch: the submitted reference allele is
         <strong>{{
           (activeTab === 0 ? refMismatch : refMismatch2).given
         }}</strong>
-        but used
+        but the reference used for {{ assembly }} is
         <strong>{{
           (activeTab === 0 ? refMismatch : refMismatch2).used
         }}</strong>
-        for this position. Check the coordinates and genome assembly: a
-        reference allele that does not match the assembly changes the predicted
-        consequence and the variant score.
+        at this position. The coordinates may belong to
+        {{ assembly === 'GRCh37' ? 'GRCh38' : 'GRCh37' }}. Check the coordinates
+        and genome assembly: a reference allele that does not match the assembly
+        changes the predicted consequence and the variant score.
+      </v-alert>
+      <v-alert
+        v-if="activeTab === 0 ? transcriptNotice : transcriptNotice2"
+        type="info"
+        variant="tonal"
+        class="mb-3"
+      >
+        {{ activeTab === 0 ? transcriptNotice : transcriptNotice2 }}
       </v-alert>
       <v-alert
         v-if="activeTab === 0 ? caddDefaultUsed : caddDefaultUsed2"
@@ -295,7 +303,7 @@
                     'Prioritized gene symbol based on MANE Select status and impact severity.',
                   style: 'chip',
                   font: 'italic',
-                  linkPattern: externalDbUrls.ensemblGene,
+                  linkPattern: ensemblSiteUrl(externalDbUrls.ensemblGene),
                 }"
                 :value="
                   activeTab === 0
@@ -431,7 +439,7 @@
                     :href="
                       generateExternalLink(
                         item.value,
-                        externalDbUrls.ensemblTranscript,
+                        ensemblSiteUrl(externalDbUrls.ensemblTranscript),
                       )
                     "
                     target="_blank"
@@ -475,10 +483,18 @@
 </template>
 
 <script>
-import { ref, onMounted, computed, inject, watchEffect } from 'vue';
+import {
+  ref,
+  onMounted,
+  onBeforeUnmount,
+  computed,
+  inject,
+  watchEffect,
+} from 'vue';
 import { logService } from '@/services/logService';
 import DataDisplayRow from '@/components/DataDisplayRow.vue';
 import { queryVariant } from '@/api/variantApi.js';
+import { checkReferenceAllele } from '@/api/referenceApi.js';
 import {
   generateVariantLinks,
   generateExternalLink,
@@ -494,7 +510,6 @@ import {
   formatFrequencyMap,
 } from '@/utils/frequencyUtils.js';
 import { variantScoreConfig } from '@/config/variantScoreConfig.js';
-import { getColor, formatValue } from '@/utils/format.js';
 import useRetryState from '@/composables/useRetryState.js';
 import { getPrioritizedGeneSymbol } from '@/utils/geneSymbolUtils.js';
 import {
@@ -504,6 +519,7 @@ import {
 import { scoreInterpretationConfig } from '@/config/scoreInterpretationConfig.js';
 import { API_CACHE_KEY } from '@/composables/useApiCache';
 import { parseUnitScore } from '@/utils/scoringUtils.js';
+import { normalizeVariant } from '@/utils/validationUtils.js';
 import variantScoreVariableConfig from '@/config/scoring/nephro_variant_score/variable_assignment_config.json';
 
 /**
@@ -557,16 +573,18 @@ export default {
     const loading = ref(true);
     const error = ref(null);
     const isMaxRetriesError = ref(false);
-    const fromCache = ref(false);
     const showCacheIndicator = ref(false);
+    const transcriptNotice = ref('');
+    const referenceCheck = ref(null);
 
     // State for the second variant (when using compound heterozygous)
     const result2 = ref(null);
     const loading2 = ref(props.variantInput2 ? true : false);
     const error2 = ref(null);
     const isMaxRetriesError2 = ref(false);
-    const fromCache2 = ref(false);
     const showCacheIndicator2 = ref(false);
+    const transcriptNotice2 = ref('');
+    const referenceCheck2 = ref(null);
 
     // Tab control for compound heterozygous display
     const activeTab = ref(0);
@@ -590,6 +608,11 @@ export default {
     // Get shared retry state from parent or create a new one
     const injectedRetryState = inject('retryState', null);
     const { retryStates } = injectedRetryState || useRetryState();
+
+    // The retry state is shared, so an abandoned request must not write to it.
+    const controller = new AbortController();
+    const { signal } = controller;
+    onBeforeUnmount(() => controller.abort());
 
     // Inject API cache instance
     const apiCache = inject(API_CACHE_KEY, null);
@@ -791,12 +814,43 @@ export default {
       }
       return null;
     };
-    const refMismatch = computed(() =>
-      findRefMismatch(transcriptOptions.value),
+    const refMismatch = computed(
+      () => findRefMismatch(transcriptOptions.value) ?? referenceCheck.value,
     );
-    const refMismatch2 = computed(() =>
-      findRefMismatch(transcriptOptions2.value),
+    const refMismatch2 = computed(
+      () => findRefMismatch(transcriptOptions2.value) ?? referenceCheck2.value,
     );
+
+    /**
+     * VEP exposes used_ref only on some transcripts, so compare coordinates
+     * with the assembly directly. Runs beside the annotation and only warns.
+     *
+     * @param {string} variant - Variant as entered.
+     * @param {import('vue').Ref} mismatchRef - Receives the mismatch, if any.
+     */
+    const loadReferenceCheck = async (variant, mismatchRef) => {
+      if (!variant) return;
+      try {
+        const mismatch = await checkReferenceAllele(
+          normalizeVariant(variant),
+          props.assembly,
+          { signal },
+        );
+        if (mismatch && !signal.aborted) {
+          mismatchRef.value = {
+            given: mismatch.given,
+            used: mismatch.expected,
+          };
+        }
+      } catch {
+        // Rejects only when this card was abandoned.
+      }
+    };
+
+    const ensemblSiteUrl = (pattern) =>
+      props.assembly === 'GRCh37'
+        ? pattern.replace('//ensembl.org', '//grch37.ensembl.org')
+        : pattern;
 
     /**
      * The variant score imputes a CADD score when VEP returns none, which
@@ -829,7 +883,8 @@ export default {
 
     // Compute a filtered array of [propKey, config] entries for annotation details.
     const visibleAnnotationConfig = computed(() => {
-      return Object.entries(variantAnnotationConfig).filter(([key, config]) => {
+      const entries = Object.entries(variantAnnotationConfig);
+      const visible = entries.filter(([key, config]) => {
         // Skip gene_symbol in transcript details as it's redundant with main display
         if (key === 'gene_symbol') return false;
         // Skip low-importance fields to reduce clutter
@@ -846,6 +901,14 @@ export default {
 
         return config.visibility;
       });
+      /** @type {(entry: [string, Record<string, any>]) => [string, Record<string, any>]} */
+      const withSiteLink = ([key, config]) => [
+        key,
+        config.linkPattern
+          ? { ...config, linkPattern: ensemblSiteUrl(config.linkPattern) }
+          : config,
+      ];
+      return visible.map(withSiteLink);
     });
 
     // VARIANT 1 - Compute summary data from the first annotation object.
@@ -959,17 +1022,6 @@ export default {
       );
     });
 
-    // Determine if a score exists.
-    const hasScore = computed(() => Object.keys(scoreSummary.value).length > 0);
-
-    // Helper: Format value or return a default ("NA") if value is null/undefined or empty.
-    const formatOrDefault = (value, config) => {
-      const formatted = formatValue(value, config);
-      return formatted === null || formatted === undefined || formatted === ''
-        ? 'NA'
-        : formatted;
-    };
-
     // Helper function to load variant data
     const loadVariantData = async (
       variantInputToLoad,
@@ -977,8 +1029,8 @@ export default {
       loadingRef,
       errorRef,
       isMaxRetriesErrorRef,
-      fromCacheRef,
       showCacheIndicatorRef,
+      transcriptNoticeRef,
       retryStateKey,
       formattedOptionsRef,
       prioritizedRef,
@@ -1001,15 +1053,18 @@ export default {
 
         const response = await queryVariant(variantInputToLoad, {
           assembly,
-          retryState,
+          signal,
           apiCache,
           onRetry: (err, attempt) => {
+            if (signal.aborted) return;
+            retryState.attempts = attempt;
             retryState.inProgress = true;
             logService.warn(
               `Retry attempt ${attempt} for ${retryStateKey}: ${err.message}`,
             );
           },
           onSuccess: (attempts) => {
+            if (signal.aborted) return;
             retryState.inProgress = false;
             if (attempts > 0) {
               logService.info(
@@ -1018,6 +1073,8 @@ export default {
             }
           },
         });
+
+        if (signal.aborted) return false;
 
         // Handle the response
         logService.debug('API Response:', response);
@@ -1049,10 +1106,14 @@ export default {
 
         logService.debug('Final structured response:', responseData);
         resultRef.value = responseData;
+        const scoredAs = response.transcriptVersionFallback?.fallbackVariant;
+        if (scoredAs) {
+          // Same wording as the batch notes.
+          transcriptNoticeRef.value = `Scored as ${scoredAs}: the submitted transcript version could not be resolved, so the current version of that transcript was annotated.`;
+        }
 
         // Set cache indicator if data was from cache
         if (response.source && response.source.fromCache) {
-          fromCacheRef.value = true;
           showCacheIndicatorRef.value = true;
 
           // Auto-hide the indicator after 3 seconds
@@ -1076,14 +1137,17 @@ export default {
 
         return true;
       } catch (err) {
+        if (signal.aborted) return false;
         retryStates[retryStateKey].inProgress = false;
         logService.error(`Error fetching ${retryStateKey}:`, err);
-        // Check if we've exhausted retry attempts
-        if (retryStates[retryStateKey].attempts >= 4) {
+        const serviceError = err.response?.data?.error;
+        if (typeof serviceError === 'string' && serviceError) {
+          errorRef.value = serviceError;
+          // queryVariant retries twice before giving up.
+        } else if (retryStates[retryStateKey].attempts >= 2) {
           isMaxRetriesErrorRef.value = true;
           errorRef.value = `Maximum retry attempts reached for ${variantInputToLoad}.`;
         } else {
-          isMaxRetriesErrorRef.value = false;
           errorRef.value =
             err.message ||
             `Error fetching variant data for ${variantInputToLoad}.`;
@@ -1097,6 +1161,8 @@ export default {
     // scoreInterpretationConfig is already imported and available to the template
 
     onMounted(async () => {
+      loadReferenceCheck(props.variantInput, referenceCheck);
+      loadReferenceCheck(props.variantInput2, referenceCheck2);
       // Parallelize primary and secondary variant requests with Promise.allSettled
       await Promise.allSettled([
         loadVariantData(
@@ -1105,8 +1171,8 @@ export default {
           loading,
           error,
           isMaxRetriesError,
-          fromCache,
           showCacheIndicator,
+          transcriptNotice,
           'variant',
           formattedTranscriptOptions,
           prioritizedTranscript,
@@ -1120,8 +1186,8 @@ export default {
               loading2,
               error2,
               isMaxRetriesError2,
-              fromCache2,
               showCacheIndicator2,
+              transcriptNotice2,
               'variant2',
               formattedTranscriptOptions2,
               prioritizedTranscript2,
@@ -1195,6 +1261,7 @@ export default {
             selectedTranscript: selectedTranscript.value,
             caddDefaultUsed: caddDefaultUsed.value,
             prioritizedHgncId: prioritizedHgncId.value,
+            transcriptNotice: transcriptNotice.value,
             // Optionally include second variant's data if needed by parent
             secondVariantData: {
               geneSummary: annotationSummary2.value,
@@ -1203,6 +1270,7 @@ export default {
               selectedTranscript: selectedTranscript2.value,
               caddDefaultUsed: caddDefaultUsed2.value,
               prioritizedHgncId: prioritizedHgncId2.value,
+              transcriptNotice: transcriptNotice2.value,
             },
           });
         }
@@ -1218,6 +1286,7 @@ export default {
             selectedTranscript: selectedTranscript.value, // Include selected transcript data
             caddDefaultUsed: caddDefaultUsed.value,
             prioritizedHgncId: prioritizedHgncId.value,
+            transcriptNotice: transcriptNotice.value,
           });
         }
       }
@@ -1227,6 +1296,9 @@ export default {
       scoreError,
       refMismatch,
       refMismatch2,
+      transcriptNotice,
+      transcriptNotice2,
+      ensemblSiteUrl,
       caddDefaultUsed,
       caddDefaultUsed2,
       CADD_DEFAULT,
@@ -1251,7 +1323,6 @@ export default {
       prioritizedHgncId,
       isMaxRetriesError,
       showCacheIndicator,
-      fromCache,
       variantLinks,
 
       // Second variant data
@@ -1271,17 +1342,12 @@ export default {
       prioritizedHgncId2,
       isMaxRetriesError2,
       showCacheIndicator2,
-      fromCache2,
 
       // Shared utils and config
       visibleAnnotationConfig,
-      getColor,
       getImpactColor,
-      formatValue,
-      formatOrDefault,
       visibleFrequencyConfig,
       visibleScoreConfig,
-      hasScore,
       retryStates,
       scoreInterpretationConfig,
       combinedVariantScore,
