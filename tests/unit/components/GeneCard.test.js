@@ -1,6 +1,7 @@
 // tests/unit/components/GeneCard.test.js
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
+import { reactive } from 'vue';
 import GeneCard from '@/components/GeneCard.vue';
 import { fetchGeneDetails } from '@/api/geneApi.js';
 import { mountWithPlugins } from '../../utils/testUtils.js';
@@ -19,16 +20,17 @@ describe('GeneCard Component (GeneCard.vue)', () => {
     geneSet: 'Kidney Genetics Curated',
   };
 
-  const createMockRetryState = () => ({
-    retryStates: {
-      gene: {
-        attempts: 0,
-        inProgress: false,
-        component: '',
-        reset: vi.fn(),
+  const createMockRetryState = () =>
+    reactive({
+      retryStates: {
+        gene: {
+          attempts: 0,
+          inProgress: false,
+          component: '',
+          reset: vi.fn(),
+        },
       },
-    },
-  });
+    });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -219,5 +221,60 @@ describe('GeneCard Component (GeneCard.vue)', () => {
     expect(wrapper.text()).toContain(
       'Failed to load gene data after multiple attempts',
     );
+  });
+
+  it('aborts its request on unmount and ignores late callbacks', async () => {
+    const retryState = createMockRetryState();
+    let options;
+    let fail;
+    fetchGeneDetails.mockImplementationOnce((_symbol, received) => {
+      options = received;
+      return new Promise((_resolve, reject) => {
+        fail = reject;
+      });
+    });
+    const wrapper = mountWithPlugins(GeneCard, {
+      props: { symbol: 'PKD1' },
+      global: { provide: { retryState } },
+    });
+    wrapper.unmount();
+    expect(options.signal.aborted).toBe(true);
+    const { gene } = retryState.retryStates;
+    options.onRetry(new Error('503'), 1);
+    expect(gene).toMatchObject({ attempts: 0, inProgress: false });
+    gene.inProgress = true;
+    fail(new Error('Gene request cancelled'));
+    await flushPromises();
+    expect(gene.inProgress).toBe(true);
+  });
+
+  it('counts only real retries', async () => {
+    fetchGeneDetails.mockImplementationOnce(async (_symbol, { retryState }) => {
+      if (retryState) retryState.attempts = 1;
+      throw new Error('Request failed with status code 404');
+    });
+    const wrapper = mountWithPlugins(GeneCard, {
+      props: { symbol: 'NOPE' },
+      global: { provide: { retryState: createMockRetryState() } },
+    });
+    await flushPromises();
+    expect(wrapper.html()).not.toContain('Retried');
+    wrapper.unmount();
+  });
+
+  it('explains exhausted retries after the four attempts fetchGeneDetails makes', async () => {
+    fetchGeneDetails.mockImplementationOnce(async (_symbol, { onRetry }) => {
+      for (const attempt of [1, 2, 3]) onRetry(new Error('503'), attempt);
+      throw new Error('Request failed with status code 503');
+    });
+    const wrapper = mountWithPlugins(GeneCard, {
+      props: { symbol: 'PKD1' },
+      global: { provide: { retryState: createMockRetryState() } },
+    });
+    await flushPromises();
+    expect(wrapper.text()).toContain(
+      'Failed to load gene data after multiple attempts',
+    );
+    wrapper.unmount();
   });
 });

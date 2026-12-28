@@ -1,6 +1,7 @@
 // tests/unit/components/VariantCard.test.js
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushPromises } from '@vue/test-utils';
+import { reactive } from 'vue';
 import VariantCard from '@/components/VariantCard.vue';
 import { queryVariant } from '@/api/variantApi.js';
 import { mountWithPlugins } from '../../utils/testUtils.js';
@@ -52,22 +53,23 @@ describe('VariantCard Component (VariantCard.vue)', () => {
     ],
   });
 
-  const createMockRetryState = () => ({
-    retryStates: {
-      variant: {
-        attempts: 0,
-        inProgress: false,
-        component: '',
-        reset: vi.fn(),
+  const createMockRetryState = () =>
+    reactive({
+      retryStates: {
+        variant: {
+          attempts: 0,
+          inProgress: false,
+          component: '',
+          reset: vi.fn(),
+        },
+        variant2: {
+          attempts: 0,
+          inProgress: false,
+          component: '',
+          reset: vi.fn(),
+        },
       },
-      variant2: {
-        attempts: 0,
-        inProgress: false,
-        component: '',
-        reset: vi.fn(),
-      },
-    },
-  });
+    });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -634,6 +636,66 @@ describe('VariantCard Component (VariantCard.vue)', () => {
     const emitted = wrapper.emitted('variant-score-updated').at(-1)[0];
     expect(emitted.prioritizedGeneSymbol).toBe('PKD1');
     expect(emitted.prioritizedHgncId).toBe('HGNC:9008');
+    wrapper.unmount();
+  });
+
+  const mountCard = (props = {}, retryState = createMockRetryState()) =>
+    mountWithPlugins(VariantCard, {
+      props: { variantInput: '16-2138714-C-T', ...props },
+      global: { provide: { retryState } },
+    });
+
+  it('aborts its requests on unmount and ignores their late callbacks', async () => {
+    const retryState = createMockRetryState();
+    let options;
+    let fail;
+    queryVariant.mockImplementationOnce((_variant, received) => {
+      options = received;
+      return new Promise((_resolve, reject) => {
+        fail = reject;
+      });
+    });
+    const wrapper = mountCard({}, retryState);
+    wrapper.unmount();
+    expect(options.signal.aborted).toBe(true);
+
+    // The next card now owns the shared retry state.
+    const { variant } = retryState.retryStates;
+    options.onRetry(new Error('503'), 1);
+    expect(variant).toMatchObject({ attempts: 0, inProgress: false });
+    variant.inProgress = true;
+    fail(new Error('canceled'));
+    await flushPromises();
+    expect(variant.inProgress).toBe(true);
+  });
+
+  it('shows the Ensembl reason and no retry badge for a rejected request', async () => {
+    queryVariant.mockImplementationOnce(async (_variant, { retryState }) => {
+      // retryWithBackoff counts the first failure as an attempt.
+      if (retryState) retryState.attempts = 1;
+      throw Object.assign(new Error('Request failed with status code 400'), {
+        response: { status: 400, data: { error: 'Unable to parse HGVS' } },
+      });
+    });
+    const wrapper = mountCard();
+    await flushPromises();
+    expect(wrapper.text()).toContain('Unable to parse HGVS');
+    expect(wrapper.html()).not.toContain('Retried');
+    wrapper.unmount();
+  });
+
+  it('explains exhausted retries after the three attempts queryVariant makes', async () => {
+    queryVariant.mockImplementationOnce(async (_variant, { onRetry }) => {
+      onRetry(new Error('503'), 1);
+      onRetry(new Error('503'), 2);
+      throw new Error('Request failed with status code 503');
+    });
+    const wrapper = mountCard();
+    await flushPromises();
+    expect(wrapper.text()).toContain(
+      'Failed to load variant data after multiple attempts',
+    );
+    expect(wrapper.html()).toContain('Retried 2 times');
     wrapper.unmount();
   });
 });

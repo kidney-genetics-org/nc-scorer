@@ -475,7 +475,14 @@
 </template>
 
 <script>
-import { ref, onMounted, computed, inject, watchEffect } from 'vue';
+import {
+  ref,
+  onMounted,
+  onBeforeUnmount,
+  computed,
+  inject,
+  watchEffect,
+} from 'vue';
 import { logService } from '@/services/logService';
 import DataDisplayRow from '@/components/DataDisplayRow.vue';
 import { queryVariant } from '@/api/variantApi.js';
@@ -494,7 +501,6 @@ import {
   formatFrequencyMap,
 } from '@/utils/frequencyUtils.js';
 import { variantScoreConfig } from '@/config/variantScoreConfig.js';
-import { getColor, formatValue } from '@/utils/format.js';
 import useRetryState from '@/composables/useRetryState.js';
 import { getPrioritizedGeneSymbol } from '@/utils/geneSymbolUtils.js';
 import {
@@ -557,7 +563,6 @@ export default {
     const loading = ref(true);
     const error = ref(null);
     const isMaxRetriesError = ref(false);
-    const fromCache = ref(false);
     const showCacheIndicator = ref(false);
 
     // State for the second variant (when using compound heterozygous)
@@ -565,7 +570,6 @@ export default {
     const loading2 = ref(props.variantInput2 ? true : false);
     const error2 = ref(null);
     const isMaxRetriesError2 = ref(false);
-    const fromCache2 = ref(false);
     const showCacheIndicator2 = ref(false);
 
     // Tab control for compound heterozygous display
@@ -590,6 +594,11 @@ export default {
     // Get shared retry state from parent or create a new one
     const injectedRetryState = inject('retryState', null);
     const { retryStates } = injectedRetryState || useRetryState();
+
+    // The retry state is shared, so an abandoned request must not write to it.
+    const controller = new AbortController();
+    const { signal } = controller;
+    onBeforeUnmount(() => controller.abort());
 
     // Inject API cache instance
     const apiCache = inject(API_CACHE_KEY, null);
@@ -959,17 +968,6 @@ export default {
       );
     });
 
-    // Determine if a score exists.
-    const hasScore = computed(() => Object.keys(scoreSummary.value).length > 0);
-
-    // Helper: Format value or return a default ("NA") if value is null/undefined or empty.
-    const formatOrDefault = (value, config) => {
-      const formatted = formatValue(value, config);
-      return formatted === null || formatted === undefined || formatted === ''
-        ? 'NA'
-        : formatted;
-    };
-
     // Helper function to load variant data
     const loadVariantData = async (
       variantInputToLoad,
@@ -977,7 +975,6 @@ export default {
       loadingRef,
       errorRef,
       isMaxRetriesErrorRef,
-      fromCacheRef,
       showCacheIndicatorRef,
       retryStateKey,
       formattedOptionsRef,
@@ -1001,15 +998,18 @@ export default {
 
         const response = await queryVariant(variantInputToLoad, {
           assembly,
-          retryState,
+          signal,
           apiCache,
           onRetry: (err, attempt) => {
+            if (signal.aborted) return;
+            retryState.attempts = attempt;
             retryState.inProgress = true;
             logService.warn(
               `Retry attempt ${attempt} for ${retryStateKey}: ${err.message}`,
             );
           },
           onSuccess: (attempts) => {
+            if (signal.aborted) return;
             retryState.inProgress = false;
             if (attempts > 0) {
               logService.info(
@@ -1018,6 +1018,8 @@ export default {
             }
           },
         });
+
+        if (signal.aborted) return false;
 
         // Handle the response
         logService.debug('API Response:', response);
@@ -1052,7 +1054,6 @@ export default {
 
         // Set cache indicator if data was from cache
         if (response.source && response.source.fromCache) {
-          fromCacheRef.value = true;
           showCacheIndicatorRef.value = true;
 
           // Auto-hide the indicator after 3 seconds
@@ -1076,14 +1077,17 @@ export default {
 
         return true;
       } catch (err) {
+        if (signal.aborted) return false;
         retryStates[retryStateKey].inProgress = false;
         logService.error(`Error fetching ${retryStateKey}:`, err);
-        // Check if we've exhausted retry attempts
-        if (retryStates[retryStateKey].attempts >= 4) {
+        const serviceError = err.response?.data?.error;
+        if (typeof serviceError === 'string' && serviceError) {
+          errorRef.value = serviceError;
+          // queryVariant retries twice before giving up.
+        } else if (retryStates[retryStateKey].attempts >= 2) {
           isMaxRetriesErrorRef.value = true;
           errorRef.value = `Maximum retry attempts reached for ${variantInputToLoad}.`;
         } else {
-          isMaxRetriesErrorRef.value = false;
           errorRef.value =
             err.message ||
             `Error fetching variant data for ${variantInputToLoad}.`;
@@ -1105,7 +1109,6 @@ export default {
           loading,
           error,
           isMaxRetriesError,
-          fromCache,
           showCacheIndicator,
           'variant',
           formattedTranscriptOptions,
@@ -1120,7 +1123,6 @@ export default {
               loading2,
               error2,
               isMaxRetriesError2,
-              fromCache2,
               showCacheIndicator2,
               'variant2',
               formattedTranscriptOptions2,
@@ -1251,7 +1253,6 @@ export default {
       prioritizedHgncId,
       isMaxRetriesError,
       showCacheIndicator,
-      fromCache,
       variantLinks,
 
       // Second variant data
@@ -1271,17 +1272,12 @@ export default {
       prioritizedHgncId2,
       isMaxRetriesError2,
       showCacheIndicator2,
-      fromCache2,
 
       // Shared utils and config
       visibleAnnotationConfig,
-      getColor,
       getImpactColor,
-      formatValue,
-      formatOrDefault,
       visibleFrequencyConfig,
       visibleScoreConfig,
-      hasScore,
       retryStates,
       scoreInterpretationConfig,
       combinedVariantScore,
