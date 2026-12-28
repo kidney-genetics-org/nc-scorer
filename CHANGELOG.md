@@ -1,3 +1,27 @@
+# [3.9.0](https://github.com/kidney-genetics-org/nc-scorer/compare/v3.8.1...v3.9.0) (2026-12-28)
+
+
+### Bug Fixes
+
+* **assessment:** warn about wrong-assembly coordinates and substituted transcripts ([267b0d8](https://github.com/kidney-genetics-org/nc-scorer/commit/267b0d83f4150a9e5ccc5a9f06ab17b91bd8f193))
+* **cache:** evict expired and oldest entries when storage fills ([7c3744e](https://github.com/kidney-genetics-org/nc-scorer/commit/7c3744efa77fa2d178d2cf38736db3e643e27fed))
+* **evidence:** cancel abandoned requests and count only real retries ([ddbeb2d](https://github.com/kidney-genetics-org/nc-scorer/commit/ddbeb2d41d52bb949155c41311ae6dad78c32023))
+* **genes:** export unrounded scores and missing evidence as missing ([420397b](https://github.com/kidney-genetics-org/nc-scorer/commit/420397ba260862b82547ba484f13df9c80b8ce58))
+* **logging:** update the open viewer and keep error details ([e06db80](https://github.com/kidney-genetics-org/nc-scorer/commit/e06db801fcc75ca4ee50b40857ae8cf4e91129df))
+* **router:** reload onto the clicked page after a deploy ([3539cfa](https://github.com/kidney-genetics-org/nc-scorer/commit/3539cfae299aa19ccfbb0a7d7a6a28781f407bd8))
+* **scoring:** accept fine p-values and lowercase assembly in the form ([f63e534](https://github.com/kidney-genetics-org/nc-scorer/commit/f63e534d7e9752c1b522cba8d14cdacca7ee3642))
+* **settings:** default the log level to INFO in production ([9e1bc9d](https://github.com/kidney-genetics-org/nc-scorer/commit/9e1bc9dad3c85dbfbe4c0e45209cafcbfd80f7ac))
+* **transcripts:** treat only MANE_Select as MANE Select ([0bed0bf](https://github.com/kidney-genetics-org/nc-scorer/commit/0bed0bf752600a762c27808cc394a85e4f0db4d5))
+* **ui:** keep a single retry notification during batch retries ([8cf7e31](https://github.com/kidney-genetics-org/nc-scorer/commit/8cf7e31ba584fa98712c77ebee7807811ce5991d))
+* **ui:** merge the assessment, export and navigation fixes ([cf05191](https://github.com/kidney-genetics-org/nc-scorer/commit/cf05191526929f62cd034366ca5cbae7ff5cbb6c))
+* **variants:** do not cache failed annotations or hide transcript fallbacks ([c5b42d1](https://github.com/kidney-genetics-org/nc-scorer/commit/c5b42d121532cc0cec89e175e17252f23f363d39))
+* wrong-assembly warnings, cache and logging fixes, verified deploys ([#141](https://github.com/kidney-genetics-org/nc-scorer/issues/141)) ([b30a44f](https://github.com/kidney-genetics-org/nc-scorer/commit/b30a44fd4f935e4f1b7266cfbcc1e0ecb92ffa78))
+
+
+### Features
+
+* **variants:** add a reference allele check against Ensembl ([d64e2ee](https://github.com/kidney-genetics-org/nc-scorer/commit/d64e2ee8d2e2e7fc38ec2e1735d6a124f8af5053))
+
 ## [3.8.1](https://github.com/kidney-genetics-org/nc-scorer/compare/v3.8.0...v3.8.1) (2026-12-23)
 
 
