@@ -1,7 +1,7 @@
 // src/main.js
 import { createApp } from 'vue';
 import App from './App.vue';
-import router from './router';
+import router, { prefetchMainRoutes } from './router';
 import { createPinia } from 'pinia';
 import { createHead } from '@unhead/vue/client';
 import { useUiStore } from '@/stores/uiStore';
@@ -157,6 +157,7 @@ function recoverFromChunkError(error, targetPath) {
 // fetched, so its chunk map is already current and a missing chunk stays
 // missing. Only in-tab navigations after boot can be hitting a stale manifest.
 let mounted = false;
+let prefetching = false;
 
 // Vite reports a stale chunk before the router does, and its event does not
 // say which route was being opened.
@@ -181,6 +182,8 @@ router.afterEach((to) => {
 
 // Vite raises this when a <link rel="modulepreload"> for a replaced chunk 404s.
 window.addEventListener('vite:preloadError', (event) => {
+  // A failed background prefetch is not the user's problem; their click retries it.
+  if (prefetching) return;
   event.preventDefault?.();
   if (!mounted) return;
   const target =
@@ -206,6 +209,13 @@ router
   .then(() => {
     app.mount('#app');
     mounted = true;
+    // Load the other app bar pages while idle, so a first click shows them at once.
+    const idle = window.requestIdleCallback ?? window.setTimeout;
+    idle(async () => {
+      prefetching = true;
+      await prefetchMainRoutes().catch(() => {});
+      prefetching = false;
+    });
   });
 
 // Performance monitoring (only in development)

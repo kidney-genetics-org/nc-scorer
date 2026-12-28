@@ -25,6 +25,26 @@
     <meta name="author" content="Halbritter Lab" />
     <meta name="robots" content="index, follow" />
     <meta name="theme-color" content="#006b5e" />
+    <!-- Paint the saved theme's background before the app starts (colors from src/main.js). -->
+    <style>
+      html {
+        background: #101b1a;
+      }
+      html.light-start {
+        background: #f5f8f7;
+      }
+    </style>
+    <script>
+      try {
+        if (
+          JSON.parse(localStorage.getItem('nc-scorer-settings')).isDarkMode ===
+          false
+        )
+          document.documentElement.classList.add('light-start');
+      } catch {
+        // No saved settings: the app starts dark.
+      }
+    </script>
     <link rel="canonical" href="https://nc-scorer.kidney-genetics.org/" />
 
     <!-- Open Graph -->

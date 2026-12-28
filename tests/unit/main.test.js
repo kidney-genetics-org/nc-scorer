@@ -48,7 +48,10 @@ vi.mock('@/router', async () => {
     ],
   });
   router.isReady = () => bootstrap.readiness;
-  return { default: router };
+  return {
+    default: router,
+    prefetchMainRoutes: () => bootstrap.prefetch(),
+  };
 });
 
 vi.mock('@/App.vue', async () => {
@@ -105,6 +108,7 @@ let observers;
 beforeEach(() => {
   vi.resetModules();
   bootstrap.app = null;
+  bootstrap.prefetch = async () => {};
   bootstrap.readiness = new Promise((resolve, reject) => {
     bootstrap.resolveReady = resolve;
     bootstrap.rejectReady = reject;
@@ -371,6 +375,29 @@ describe('stale chunk recovery', { timeout: 20000 }, () => {
 
     // Not a dynamic-import message, so no reload: the user is told instead.
     expect(assign).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it('stays silent when a background prefetch fails', async () => {
+    const listen = vi.spyOn(window, 'addEventListener');
+    const event = new window.Event('vite:preloadError', { cancelable: true });
+    event.payload = new Error('Unable to preload CSS for /assets/batch.OLD.js');
+    let handle;
+    bootstrap.prefetch = async () => {
+      // Call this instance's handler: instances of earlier tests still listen.
+      [, handle] = listen.mock.calls.findLast(([type]) => type === event.type);
+      handle(event);
+      throw event.payload;
+    };
+    await import('@/main.js');
+    bootstrap.resolveReady();
+    await vi.waitFor(() => expect(handle).toBeTypeOf('function'));
+    await flushPromises();
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+
+    // The same failure after the prefetch is reported.
+    handle(event);
+    await flushPromises();
     expect(document.querySelector('[role="alert"]')).not.toBeNull();
   });
 });

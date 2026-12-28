@@ -5,6 +5,11 @@
   font-display: swap;
   src: url('/fonts/source-sans-3-latin.woff2') format('woff2');
 }
+/* Always reserve the scrollbar: otherwise centred content, the logo included,
+   moves sideways between a page that scrolls and one that does not. */
+html {
+  overflow-y: scroll;
+}
 /* Shared application surfaces and form rhythm. */
 .v-application,
 .v-overlay-container {

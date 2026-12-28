@@ -21,6 +21,10 @@ const GeneScoresTableView = () =>
 const BatchView = () =>
   import(/* webpackChunkName: "batch" */ '@/views/BatchView.vue');
 
+/** Download the pages linked from the app bar before they are opened. */
+export const prefetchMainRoutes = () =>
+  Promise.all([SearchPage(), GeneScoresTableView(), BatchView()]);
+
 const routes = [
   {
     path: '/',
@@ -96,8 +100,8 @@ const router = createRouter({
     if (to.hash) {
       return { el: to.hash, behavior: 'smooth' };
     }
-    // Otherwise scroll to top
-    return { top: 0, behavior: 'smooth' };
+    // Start at the top at once: an animated scroll moves the new page
+    return { top: 0 };
   },
 });
 

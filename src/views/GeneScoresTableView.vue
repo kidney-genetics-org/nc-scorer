@@ -94,7 +94,7 @@
       No genes found matching "{{ searchQuery }}". Try a different search term.
     </v-alert>
 
-    <!-- Gene Scores Table Container with stable min-height -->
+    <!-- Gene Scores Table Container -->
     <p class="gene-table-scroll-hint">
       Scroll horizontally to see all columns.
     </p>
@@ -424,7 +424,6 @@ export default {
   letter-spacing: normal;
 }
 .gene-table-wrapper {
-  min-height: 580px;
   width: 100%;
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   border-radius: 12px;
@@ -438,7 +437,8 @@ export default {
 }
 
 .gene-data-table :deep(.v-table__wrapper) {
-  min-height: 520px;
+  /* Header plus ten rows, so the footer stays put when the genes arrive. */
+  min-height: 576px;
 }
 
 .gene-data-table :deep(table) {
@@ -476,6 +476,10 @@ export default {
   text-underline-offset: 3px;
 }
 @media (max-width: 600px) {
+  /* Also holds the horizontal scrollbar. */
+  .gene-data-table :deep(.v-table__wrapper) {
+    min-height: 591px;
+  }
   .gene-table-scroll-hint {
     display: block;
   }

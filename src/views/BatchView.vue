@@ -1228,8 +1228,8 @@ function formatScore(score) {
 .section-body {
   padding: 0 24px 24px;
 }
-.section-body > p {
-  max-width: 75ch;
+.batch-page .section-body > p {
+  max-width: none;
   line-height: 1.6;
 }
 .assembly-setting {
