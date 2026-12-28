@@ -552,7 +552,13 @@ export default {
         inheritance.value,
         segregation.value,
         missingSegregationPenaltyApplied.value ? 'Yes' : 'No',
-        segregationIgnoredNote.value,
+        [
+          segregationIgnoredNote.value,
+          scoreState.variantData?.transcriptNotice,
+          scoreState.variantData?.secondVariantData?.transcriptNotice,
+        ]
+          .filter(Boolean)
+          .join(' '),
 
         Number(formatScoreForTier(combinedScore)),
         resolveScoreTier(combinedScore).label,
@@ -686,6 +692,11 @@ export default {
             headers.push('V2_HGVSc');
             data.push(transcript.hgvsc);
           }
+
+          headers.push('V2_CADD_Default_Used');
+          data.push(variant2Data.caddDefaultUsed ? 'Yes' : 'No');
+          headers.push('V2_GnomAD_Default_Used');
+          data.push(gnomadDefaultUsed(variant2Data.frequencyExtracted));
 
           if (transcript.mane) {
             headers.push('V2_MANE_Status');

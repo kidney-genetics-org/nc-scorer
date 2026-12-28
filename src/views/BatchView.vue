@@ -320,13 +320,7 @@
             </span>
           </template>
           <template #[`item.error`]="{ item }">
-            <span
-              v-if="item.status === 'cancelled'"
-              class="text-medium-emphasis"
-            >
-              Cancelled
-            </span>
-            <p v-else-if="item.error" class="row-error">{{ item.error }}</p>
+            <p v-if="item.error" class="row-error">{{ item.error }}</p>
             <span
               v-else-if="item.status !== 'scored' && isLoading"
               class="text-medium-emphasis"
@@ -347,6 +341,7 @@
 import { ref, reactive, computed, onBeforeUnmount } from 'vue';
 import ContentContainer from '@/components/ContentContainer.vue';
 import { queryVariant } from '@/api/variantApi.js';
+import { checkReferenceAlleles } from '@/api/referenceApi.js';
 import { fetchGeneDetails } from '@/api/geneApi.js';
 import { getPrioritizedGeneSymbol } from '@/utils/geneSymbolUtils.js';
 import { downloadFile, generateCSV } from '@/utils/exportUtils.js';
@@ -555,7 +550,7 @@ function prefillTextArea(variants) {
  * @property {boolean} segregationPenaltyApplied - Whether the missing-segregation penalty applied.
  * @property {string} error - Failure message shown for the row.
  * @property {string} notice - Advisory note shown for the row.
- * @property {string} status - 'pending', 'scored' or 'failed'.
+ * @property {string} status - 'pending', 'scored', 'failed' or 'cancelled'.
  */
 
 /**
@@ -594,6 +589,30 @@ function parseApiScore(value, name) {
   return score;
 }
 
+/** Append an advisory note, keeping any the row already carries. */
+function addNotice(row, text) {
+  row.notice = [row.notice, text].filter(Boolean).join(' ');
+}
+
+/** Warn once per row that its reference allele is not the assembly's. */
+function addReferenceNotice(row, given, expected) {
+  if (row.notice.includes('Reference allele mismatch')) return;
+  const other = runAssembly.value === 'GRCh37' ? 'GRCh38' : 'GRCh37';
+  addNotice(
+    row,
+    `Reference allele mismatch: the submitted reference allele is ${given} but the reference used for ${runAssembly.value} is ${expected} at this position. The coordinates may belong to ${other}.`,
+  );
+}
+
+/** Say so when another version of the submitted transcript was annotated. */
+function addTranscriptNotice(row, scoredAs) {
+  if (!scoredAs || row.error) return;
+  addNotice(
+    row,
+    `Scored as ${scoredAs}: the submitted transcript version could not be resolved, so the current version of that transcript was annotated.`,
+  );
+}
+
 /**
  * Copy one annotation result onto its row, or mark the row failed.
  * @param {BatchRow} row - The row being scored.
@@ -625,6 +644,10 @@ function assignAnnotationToRow(row, annotation) {
     return;
   }
   row.geneSymbol = getPrioritizedGeneSymbol(annotation) || 'N/A';
+  const mismatch = annotation.transcript_consequences?.find(
+    (tc) => tc?.given_ref && tc.used_ref && tc.given_ref !== tc.used_ref,
+  );
+  if (mismatch) addReferenceNotice(row, mismatch.given_ref, mismatch.used_ref);
 }
 
 async function processVariants() {
@@ -734,6 +757,25 @@ async function processVariants() {
     return;
   }
 
+  // Advisory only: not awaited, so a slow check cannot hold back the scores.
+  checkReferenceAlleles(
+    validRows.map((row) => row.normalizedVariant),
+    selectedAssembly,
+    { signal },
+  )
+    .then((mismatches) => {
+      if (signal.aborted || run !== activeRun) return;
+      for (const row of validRows) {
+        const mismatch = mismatches.get(row.normalizedVariant);
+        if (mismatch) {
+          addReferenceNotice(row, mismatch.given, mismatch.expected);
+        }
+      }
+    })
+    .catch(() => {
+      // Rejects only when the run was cancelled.
+    });
+
   // Single variant path: when only 1 row is valid and input length is 1
   if (validRows.length === 1 && rows.length === 1) {
     const row = validRows[0];
@@ -761,6 +803,10 @@ async function processVariants() {
 
       const annotation = responseData.annotationData?.[0];
       assignAnnotationToRow(row, annotation);
+      addTranscriptNotice(
+        row,
+        variantResult.transcriptVersionFallback?.fallbackVariant,
+      );
 
       if (!row.error) {
         if (row.geneSymbol !== 'N/A') {
@@ -851,6 +897,10 @@ async function processVariants() {
             if (Array.isArray(singleData)) singleData = singleData[0];
             const anno = singleData?.annotationData?.[0] || singleData;
             assignAnnotationToRow(row, anno);
+            addTranscriptNotice(
+              row,
+              singleResult.transcriptVersionFallback?.fallbackVariant,
+            );
           } catch (singleErr) {
             if (signal.aborted || run !== activeRun) return;
             const srvErr = singleErr.response?.data?.error;
@@ -955,11 +1005,7 @@ async function processVariants() {
           const fbAnno = fbData?.annotationData?.[0] || fbData;
           row.error = '';
           assignAnnotationToRow(row, fbAnno);
-          if (!row.error) {
-            // The submitted transcript version could not be resolved, so a
-            // different version of that transcript was annotated; say so.
-            row.notice = `Scored as ${unversioned}: the submitted transcript version could not be resolved, so the current version of that transcript was annotated.`;
-          }
+          addTranscriptNotice(row, unversioned);
         } catch {
           // Keep original error if fallback also fails
         }
@@ -1111,7 +1157,14 @@ function downloadResults(format) {
 
   if (format === 'JSON') {
     downloadFile(
-      JSON.stringify(batchResults.value, null, 2),
+      JSON.stringify(
+        batchResults.value.map((row) => ({
+          ...row,
+          assembly: runAssembly.value,
+        })),
+        null,
+        2,
+      ),
       filename,
       mimeType,
     );
@@ -1145,6 +1198,7 @@ function cancelProcessing() {
   for (const row of batchResults.value) {
     if (row.status !== 'scored' && row.status !== 'failed') {
       row.status = 'cancelled';
+      addNotice(row, 'Cancelled');
     }
   }
 }

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import BatchView from '@/views/BatchView.vue';
 import { queryVariant } from '@/api/variantApi.js';
+import { checkReferenceAlleles } from '@/api/referenceApi.js';
 import { fetchGeneDetails } from '@/api/geneApi.js';
 import { downloadFile } from '@/utils/exportUtils.js';
 import { mountWithPlugins } from '../../utils/testUtils.js';
@@ -8,6 +9,9 @@ import { exampleLists } from '@/config/batchViewConfig.js';
 import { flushPromises } from '@vue/test-utils';
 
 vi.mock('@/api/variantApi.js', () => ({ queryVariant: vi.fn() }));
+vi.mock('@/api/referenceApi.js', () => ({
+  checkReferenceAlleles: vi.fn(async () => new Map()),
+}));
 vi.mock('@/api/geneApi.js', () => ({ fetchGeneDetails: vi.fn() }));
 vi.mock('@/utils/exportUtils.js', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -779,6 +783,167 @@ describe('batch export context and progress', () => {
     expect(row).toContain('Yes');
     wrapper.unmount();
   });
+});
+
+describe('batch notices', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    queryVariant.mockResolvedValue(annotation());
+    fetchGeneDetails.mockResolvedValue({ data: { ngs: 0.5 } });
+  });
+
+  it('adds a wrong-assembly notice without delaying or changing scores', async () => {
+    let finishCheck;
+    checkReferenceAlleles.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishCheck = resolve;
+      }),
+    );
+    queryVariant.mockResolvedValueOnce({
+      data: {
+        annotationData: ['16-100-C-T', '16-200-A-G'].map((input) => ({
+          ...annotation().data.annotationData[0],
+          input,
+        })),
+      },
+    });
+    const wrapper = mountBatch();
+    wrapper.vm.variantsInput = 'chr16-100-C-T\tDenovo\t0.5\n16-200-A-G\tDenovo';
+    await wrapper.vm.processVariants();
+    const scores = wrapper.vm.batchResults.map((row) => row.ncs);
+    expect(scores).not.toContain('N/A');
+    finishCheck(new Map([['16-100-C-T', { given: 'C', expected: 'G' }]]));
+    await flushPromises();
+    expect(checkReferenceAlleles).toHaveBeenCalledTimes(1);
+    expect(checkReferenceAlleles).toHaveBeenCalledWith(
+      ['16-100-C-T', '16-200-A-G'],
+      'GRCh38',
+      { signal: expect.any(AbortSignal) },
+    );
+    const [first, second] = wrapper.vm.batchResults;
+    expect(first.notice).toContain('Segregation p-value ignored');
+    expect(first.notice).toContain('Reference allele mismatch');
+    expect(first.notice).toContain('GRCh37');
+    expect(second.notice).toBe('');
+    expect(wrapper.vm.batchResults.map((row) => row.ncs)).toEqual(scores);
+    wrapper.unmount();
+  });
+
+  it('reports a mismatch found by VEP and the reference check only once', async () => {
+    const response = annotation();
+    Object.assign(response.data.annotationData[0].transcript_consequences[0], {
+      given_ref: 'C',
+      used_ref: 'G',
+    });
+    queryVariant.mockResolvedValueOnce(response);
+    checkReferenceAlleles.mockResolvedValueOnce(
+      new Map([['16-100-C-T', { given: 'C', expected: 'G' }]]),
+    );
+    const wrapper = mountBatch();
+    wrapper.vm.variantsInput = '16-100-C-T';
+    await wrapper.vm.processVariants();
+    await flushPromises();
+    expect(
+      wrapper.vm.batchResults[0].notice.match(/Reference allele mismatch/g),
+    ).toHaveLength(1);
+    wrapper.unmount();
+  });
+
+  it('reports a mismatch that only VEP exposes', async () => {
+    const response = annotation();
+    response.data.annotationData[0].transcript_consequences.push({
+      gene_symbol: 'PKD1',
+      given_ref: 'C',
+      used_ref: 'G',
+    });
+    queryVariant.mockResolvedValueOnce(response);
+    const wrapper = mountBatch();
+    wrapper.vm.variantsInput = '16-100-C-T';
+    await wrapper.vm.processVariants();
+    expect(wrapper.vm.batchResults[0].notice).toContain(
+      'Reference allele mismatch',
+    );
+    wrapper.unmount();
+  });
+
+  it('discards a reference check that finishes after its run was replaced', async () => {
+    let finishCheck;
+    checkReferenceAlleles.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishCheck = resolve;
+      }),
+    );
+    const wrapper = mountBatch();
+    wrapper.vm.variantsInput = '16-100-C-T';
+    await wrapper.vm.processVariants();
+    wrapper.vm.assembly = 'GRCh37';
+    await wrapper.vm.processVariants();
+    finishCheck(new Map([['16-100-C-T', { given: 'C', expected: 'G' }]]));
+    await flushPromises();
+    expect(wrapper.vm.batchResults[0].notice).toBe('');
+    wrapper.unmount();
+  });
+
+  it('marks unfinished rows as cancelled in the export', async () => {
+    queryVariant.mockReturnValueOnce(new Promise(() => {}));
+    const wrapper = mountBatch();
+    wrapper.vm.variantsInput = '16-100-C-T\tDenovo\nPKD1';
+    wrapper.vm.processVariants();
+    await flushPromises();
+    wrapper.vm.cancelProcessing();
+    wrapper.vm.downloadResults('CSV');
+    const [header, cancelled, failed] = downloadFile.mock.calls[0][0]
+      .split('\n')
+      .map((line) => line.split(','));
+    expect(cancelled[header.indexOf('Notes')]).toBe('Cancelled');
+    expect(failed[header.indexOf('Notes')]).toBe('');
+    wrapper.unmount();
+  });
+
+  it('records the run assembly in every JSON row', async () => {
+    const wrapper = mountBatch();
+    wrapper.vm.assembly = 'GRCh37';
+    wrapper.vm.variantsInput = '16-100-C-T';
+    await wrapper.vm.processVariants();
+    wrapper.vm.assembly = 'GRCh38';
+    wrapper.vm.downloadResults('JSON');
+    expect(JSON.parse(downloadFile.mock.calls[0][0])[0].assembly).toBe(
+      'GRCh37',
+    );
+    wrapper.unmount();
+  });
+
+  it.each([
+    ['one-row', 'NM_001009944.99:c.11935C>T', false],
+    [
+      'individual recovery',
+      'NM_001009944.99:c.11935C>T\nNM_001009944.99:c.11935C>T',
+      true,
+    ],
+  ])(
+    'says which transcript version the %s path scored',
+    async (_path, input, rejectBatch) => {
+      if (rejectBatch) {
+        queryVariant.mockRejectedValueOnce(new Error('Unresolved transcript'));
+      }
+      queryVariant.mockResolvedValue({
+        ...annotation(),
+        transcriptVersionFallback: {
+          originalVariant: 'NM_001009944.99:c.11935C>T',
+          fallbackVariant: 'NM_001009944:c.11935C>T',
+          reason: 'Transcript version caused Variant Recoder failure',
+        },
+      });
+      const wrapper = mountBatch();
+      wrapper.vm.variantsInput = input;
+      await wrapper.vm.processVariants();
+      for (const row of wrapper.vm.batchResults) {
+        expect(row.status).toBe('scored');
+        expect(row.notice).toContain('Scored as NM_001009944:c.11935C>T:');
+      }
+      wrapper.unmount();
+    },
+  );
 });
 
 describe('batch recovery behaviour', () => {
