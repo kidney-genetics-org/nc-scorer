@@ -165,6 +165,21 @@ describe('Scoring search submission', () => {
     expect(push.mock.lastCall[0].query.segregation).toBe('');
     wrapper.unmount();
   });
+  it('preselects GRCh37 for a lowercase assembly in the URL', () => {
+    route.query = { assembly: 'grch37' };
+    const wrapper = mountForm();
+    expect(wrapper.vm.assembly).toBe('GRCh37');
+    wrapper.unmount();
+  });
+  it('accepts segregation p-values finer than two decimals', () => {
+    route.query = { inheritance: 'Inherited dominant' };
+    const wrapper = mountForm();
+    // Any numeric step makes the browser refuse p = 0.001 before submit runs.
+    expect(
+      wrapper.find('#segregation-probability-input').attributes('step'),
+    ).toBe('any');
+    wrapper.unmount();
+  });
   it('normalizes query arrays when editing an assessment', () => {
     route.query = {
       variant2: ['12-88077263-C-A'],
