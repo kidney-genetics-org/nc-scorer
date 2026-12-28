@@ -1,3 +1,10 @@
+## [3.9.4](https://github.com/kidney-genetics-org/nc-scorer/compare/v3.9.3...v3.9.4) (2026-12-28)
+
+### Bug Fixes
+
+* **scoring:** treat a link without an inheritance pattern as Unknown ([5afb2cb](https://github.com/kidney-genetics-org/nc-scorer/commit/5afb2cb76ff569ee4c5af416b1db7112edc1ba94))
+* treat a scoring link without an inheritance pattern as Unknown ([#150](https://github.com/kidney-genetics-org/nc-scorer/issues/150)) ([247ed3a](https://github.com/kidney-genetics-org/nc-scorer/commit/247ed3a1984ac990cf0f8834bf9cf58b0174988a))
+
 ## [3.9.3](https://github.com/kidney-genetics-org/nc-scorer/compare/v3.9.2...v3.9.3) (2026-12-28)
 
 ### Bug Fixes
