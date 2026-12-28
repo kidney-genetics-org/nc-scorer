@@ -31,6 +31,20 @@ vi.mock('@/router', async () => {
             ),
           ),
       },
+      {
+        // Vite reports the failed import before the router sees it.
+        path: '/stale-preload',
+        component: () => {
+          const event = new window.Event('vite:preloadError', {
+            cancelable: true,
+          });
+          event.payload = new Error(
+            'Failed to fetch dynamically imported module: /assets/Batch.OLD.js',
+          );
+          window.dispatchEvent(event);
+          return Promise.reject(event.payload);
+        },
+      },
     ],
   });
   router.isReady = () => bootstrap.readiness;
@@ -174,7 +188,10 @@ describe('application bootstrap', { timeout: 20000 }, () => {
     await import('@/main.js');
     expect(document.querySelector('main')).toBeNull();
     const { logService } = await import('@/services/logService');
-    logService.entries.value.splice(0);
+    logService.clear();
+    const cleared = expect.stringMatching(/^Cleared \d+ log entries$/);
+    const messages = () =>
+      logService.entries.value.map((entry) => entry.displayMessage);
 
     const lcp = observers.find(
       (observer) => observer.options.type === 'largest-contentful-paint',
@@ -186,7 +203,7 @@ describe('application bootstrap', { timeout: 20000 }, () => {
     expect(fid.options.buffered).toBe(true);
     lcp.callback({ getEntries: () => [] });
     fid.callback({ getEntries: () => [] });
-    expect(logService.entries.value).toEqual([]);
+    expect(messages()).toEqual([cleared]);
 
     lcp.callback({
       getEntries: () => [
@@ -198,9 +215,8 @@ describe('application bootstrap', { timeout: 20000 }, () => {
     fid.callback({
       getEntries: () => [{ startTime: 200, processingStart: 206.7 }],
     });
-    expect(
-      logService.entries.value.map((entry) => entry.displayMessage),
-    ).toEqual([
+    expect(messages()).toEqual([
+      cleared,
       'LCP: 120ms - H1',
       'LCP: 150ms - unknown element',
       'LCP: 180ms - unknown element',
@@ -260,6 +276,32 @@ describe('stale chunk recovery', { timeout: 20000 }, () => {
     expect(window.sessionStorage.getItem('nc-scorer:chunk-reload')).toBe(
       '/stale-chunk',
     );
+  });
+
+  it('reloads onto the clicked route when Vite reports the failure first', async () => {
+    const router = await bootApplication();
+    const assign = vi
+      .spyOn(window.location, 'assign')
+      .mockImplementation(() => {});
+
+    await router.push('/stale-preload?tab=2').catch(() => {});
+    await flushPromises();
+
+    expect(assign.mock.calls).toEqual([['/stale-preload?tab=2']]);
+  });
+
+  it('does not reload again when Vite reports the same route after a reload', async () => {
+    const router = await bootApplication();
+    window.sessionStorage.setItem('nc-scorer:chunk-reload', '/stale-preload');
+    const assign = vi
+      .spyOn(window.location, 'assign')
+      .mockImplementation(() => {});
+
+    await router.push('/stale-preload').catch(() => {});
+    await flushPromises();
+
+    expect(assign).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="alert"]')).not.toBeNull();
   });
 
   it('shows a notification instead of looping when the reload did not help', async () => {

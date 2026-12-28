@@ -45,7 +45,7 @@ logService.setConsoleEcho(true);
 ## Features
 
 - **Auto-rotation**: Keeps last 50 entries to prevent memory issues
-- **Persistence**: Log level preference saved across sessions
+- **Persistence**: Log level preference saved across sessions (default: INFO in production, DEBUG in development)
 - **Export**: Download logs for sharing or analysis
 - **Filtering**: View logs by level or search term
 

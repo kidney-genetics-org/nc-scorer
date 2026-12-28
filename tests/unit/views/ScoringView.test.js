@@ -575,6 +575,57 @@ describe('ScoringView View (ScoringView.vue)', () => {
     wrapper.unmount();
   });
 
+  it('records imputed inputs of the second compound variant', () => {
+    mockRoute.query = {
+      inheritance: 'Compound heterozygous (confirmed)',
+      variant2: 'chr16-2138715-C-T',
+    };
+    const wrapper = mountScoring();
+    wrapper.vm.handleVariantScoreUpdate({
+      score: 0.5,
+      prioritizedGeneSymbol: 'PKD1',
+      selectedTranscript: { transcript_id: 'T1' },
+      secondVariantData: {
+        prioritizedGeneSymbol: 'PKD1',
+        caddDefaultUsed: true,
+        frequencyExtracted: { gnomadg: 0.01 },
+        selectedTranscript: { transcript_id: 'T2' },
+      },
+    });
+    wrapper.vm.handleGeneScoreUpdate({ score: 0.5, symbol: 'PKD1' });
+    wrapper.vm.handleInheritanceScoreUpdate({ score: 0.8 });
+    wrapper.vm.downloadResults();
+    const [headers, data] = exportUtils.generateCSV.mock.calls[0];
+    expect(data[headers.indexOf('V2_CADD_Default_Used')]).toBe('Yes');
+    expect(data[headers.indexOf('V2_GnomAD_Default_Used')]).toBe('gnomADe');
+    wrapper.unmount();
+  });
+
+  it('exports transcript version notices of both variants', () => {
+    mockRoute.query = {
+      inheritance: 'Compound heterozygous (confirmed)',
+      variant2: 'NM_2:c.2A>G',
+    };
+    const wrapper = mountScoring();
+    wrapper.vm.handleVariantScoreUpdate({
+      score: 0.5,
+      prioritizedGeneSymbol: 'PKD1',
+      transcriptNotice: 'Scored as NM_1:c.1A>G.',
+      secondVariantData: {
+        prioritizedGeneSymbol: 'PKD1',
+        transcriptNotice: 'Scored as NM_2:c.2A>G.',
+      },
+    });
+    wrapper.vm.handleGeneScoreUpdate({ score: 0.5, symbol: 'PKD1' });
+    wrapper.vm.handleInheritanceScoreUpdate({ score: 0.8 });
+    wrapper.vm.downloadResults();
+    const [headers, data] = exportUtils.generateCSV.mock.calls[0];
+    expect(data[headers.indexOf('Notes')]).toBe(
+      'Scored as NM_1:c.1A>G. Scored as NM_2:c.2A>G.',
+    );
+    wrapper.unmount();
+  });
+
   it('notes a segregation p-value that was ignored', async () => {
     mockRoute.query = { inheritance: 'Denovo', segregation: '0.001' };
     const wrapper = mountScoring();

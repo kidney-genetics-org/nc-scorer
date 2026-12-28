@@ -75,7 +75,7 @@ Select the assembly that matches your variant coordinates before submitting. One
 NC-Scorer is built with modern web technologies:
 
 - **Frontend**: Vue.js 3 with Composition API
-- **UI Framework**: Vuetify 3 (Material Design)
+- **UI Framework**: Vuetify 4 (Material Design)
 - **Build Tool**: Vite
 - **State Management**: Pinia
 - **Processing**: Browser-based with API calls to specialized bioinformatics services

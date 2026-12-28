@@ -14,12 +14,6 @@ on:
       - completed
     branches:
       - main
-  # Also allow deployment when documentation is updated directly on main
-  push:
-    branches:
-      - main
-    paths:
-      - 'docs/**'
   # Allow manual trigger from the GitHub Actions tab
   workflow_dispatch:
 
@@ -34,7 +28,7 @@ jobs:
   # Build job: Install dependencies, build the application, and upload the artifact
   build:
     name: Build Application & Docs
-    # Build if triggered by push/dispatch or if workflow_run concluded with success
+    # Build if triggered by dispatch or if workflow_run concluded with success
     if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:

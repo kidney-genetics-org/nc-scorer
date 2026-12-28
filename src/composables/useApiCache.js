@@ -2,7 +2,7 @@
  * Composable for client-side API response caching
  * Uses sessionStorage to persist during browser session
  */
-import { inject, reactive, computed, hasInjectionContext } from 'vue';
+import { inject, reactive, computed, hasInjectionContext, markRaw } from 'vue';
 import { logService } from '@/services/logService';
 import { useCacheSettings } from '@/composables/useCacheSettings';
 
@@ -26,9 +26,11 @@ export function useApiCache() {
   const STORAGE_KEY = 'nc-scorer-api-cache-v3';
   const DEFAULT_TTL = 30 * 60 * 1000; // 30 minutes in milliseconds
 
-  // Keys whose value is derived from another cached entry. They are held in
-  // memory but never written to sessionStorage, so the same rows are not
-  // stored twice. Not reactive: it only gates persistence.
+  const MAX_QUOTA_RETRIES = 10;
+
+  // Keys held in memory but never written to sessionStorage: values derived
+  // from another cached entry, and entries that no longer fit the quota.
+  // Not reactive: it only gates persistence.
   const memoryOnlyKeys = new Set();
 
   // Cache state - use reactive for reactivity across components
@@ -38,6 +40,14 @@ export function useApiCache() {
     misses: 0,
     bypassCount: 0,
   });
+
+  /**
+   * Keep Vue from deeply proxying a payload, which slows saving and searching.
+   * Consumers treat cached payloads as read-only.
+   */
+  function toRawPayload(data) {
+    return data && typeof data === 'object' ? markRaw(data) : data;
+  }
 
   /**
    * Generate a cache key from endpoint and parameters
@@ -126,7 +136,7 @@ export function useApiCache() {
 
     // Store in cache
     cacheState.cache[cacheKey] = {
-      data,
+      data: toRawPayload(data),
       expires,
       cached: cachedAt,
     };
@@ -182,21 +192,41 @@ export function useApiCache() {
   }
 
   /**
-   * Save cache to sessionStorage
+   * Save cache to sessionStorage, evicting expired entries first. When storage
+   * is full, the oldest entries are kept in memory only.
    */
   function saveToStorage() {
-    try {
-      const persistable =
-        memoryOnlyKeys.size === 0
-          ? cacheState.cache
-          : Object.fromEntries(
-              Object.entries(cacheState.cache).filter(
-                ([key]) => !memoryOnlyKeys.has(key),
-              ),
-            );
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(persistable));
-    } catch (e) {
-      logService.warn('Failed to save API cache to sessionStorage', e);
+    const now = Date.now();
+    for (const [key, { expires }] of Object.entries(cacheState.cache)) {
+      if (expires !== null && now >= expires) {
+        delete cacheState.cache[key];
+        memoryOnlyKeys.delete(key);
+      }
+    }
+
+    const persistable = Object.entries(cacheState.cache)
+      .filter(([key]) => !memoryOnlyKeys.has(key))
+      .sort(([, a], [, b]) => a.cached - b.cached);
+
+    for (let retries = 0; ; retries++) {
+      try {
+        sessionStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify(Object.fromEntries(persistable)),
+        );
+        return;
+      } catch (e) {
+        // Firefox names this error NS_ERROR_DOM_QUOTA_REACHED.
+        if (
+          !/quota/i.test(e?.name) ||
+          retries === MAX_QUOTA_RETRIES ||
+          persistable.length === 0
+        ) {
+          logService.warn('Failed to save API cache to sessionStorage', e);
+          return;
+        }
+        memoryOnlyKeys.add(persistable.shift()[0]);
+      }
     }
   }
 
@@ -219,7 +249,7 @@ export function useApiCache() {
             (item.expires === null ||
               (Number.isFinite(item.expires) && item.expires > Date.now()))
           ) {
-            cache[key] = item;
+            cache[key] = { ...item, data: toRawPayload(item.data) };
           }
         }
       }

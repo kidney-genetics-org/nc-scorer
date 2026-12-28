@@ -1,11 +1,11 @@
 # Architecture
 
-NC-Scorer is built with Vue 3, Vuetify 3, and Vite, following modern web development best practices.
+NC-Scorer is built with Vue 3, Vuetify 4, and Vite, following modern web development best practices.
 
 ## Technology Stack
 
 - **Frontend Framework**: Vue 3 with Composition API
-- **UI Library**: Vuetify 3 (Material Design)
+- **UI Library**: Vuetify 4 (Material Design)
 - **Build Tool**: Vite
 - **State Management**: Pinia
 - **HTTP Client**: Axios
@@ -19,7 +19,7 @@ API service modules with built-in caching:
 
 - `geneApi.js` - Gene lookup and HGNC data
 - `variantApi.js` - Variant annotation services
-- `github.js` - Version checking
+- `referenceApi.js` - Reference allele check against the chosen assembly
 
 ### `/src/components/`
 

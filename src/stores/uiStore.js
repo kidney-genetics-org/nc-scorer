@@ -22,6 +22,7 @@ export const useUiStore = defineStore('ui', () => {
     color: 'info',
     timeout: 5000,
     closeButton: true,
+    isRetry: false,
     queue: [],
   });
 
@@ -98,6 +99,7 @@ export const useUiStore = defineStore('ui', () => {
       closeButton: Object.prototype.hasOwnProperty.call(options, 'closeButton')
         ? options.closeButton
         : true,
+      isRetry: options.isRetry === true,
     };
 
     // If another notification is visible, queue this one
@@ -158,9 +160,19 @@ export const useUiStore = defineStore('ui', () => {
         ? `${attempt}/${maxRetries}`
         : `${attempt}`;
     const message = `Retry ${progress} for variant ${variantId}: ${error}`;
+    // A batch can retry hundreds of requests, so only the latest is kept.
+    const pending =
+      notification.visible && notification.isRetry
+        ? notification
+        : notification.queue.find((item) => item.isRetry);
+    if (pending) {
+      pending.message = message;
+      return;
+    }
     notify(message, {
       color: 'warning',
       timeout: 3000,
+      isRetry: true,
     });
   }
 

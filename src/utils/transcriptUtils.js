@@ -3,6 +3,13 @@
  */
 
 /**
+ * VEP reports `mane` as an array that may name MANE Plus Clinical instead.
+ */
+function isManeSelect(transcript) {
+  return [transcript.mane].flat().includes('MANE_Select');
+}
+
+/**
  * Prioritizes transcripts based on:
  * 1. MANE Select transcript status
  * 2. Impact severity (HIGH > MODERATE > LOW > MODIFIER)
@@ -24,13 +31,7 @@ export function prioritizeTranscript(transcripts) {
   };
 
   // First try to find MANE Select transcripts
-  const maneSelectTranscripts = transcripts.filter(
-    (tc) =>
-      tc.mane &&
-      (typeof tc.mane === 'string'
-        ? tc.mane.includes('MANE')
-        : Boolean(tc.mane)),
-  );
+  const maneSelectTranscripts = transcripts.filter(isManeSelect);
 
   // If we have MANE Select transcripts, prioritize by impact
   if (maneSelectTranscripts.length > 0) {
@@ -61,12 +62,7 @@ export function formatTranscriptOptions(transcripts) {
   }
 
   return transcripts.map((transcript) => {
-    const isMANE = Boolean(
-      transcript.mane &&
-      (typeof transcript.mane === 'string'
-        ? transcript.mane.includes('MANE')
-        : Boolean(transcript.mane)),
-    );
+    const isMANE = isManeSelect(transcript);
     const geneSymbol = transcript.gene_symbol || '';
     const impact = transcript.impact || '';
 

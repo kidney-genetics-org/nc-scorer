@@ -105,7 +105,14 @@
 
 <script>
 // Script section remains unchanged - no logic changes needed for styling
-import { ref, onMounted, computed, inject, watchEffect } from 'vue';
+import {
+  ref,
+  onMounted,
+  onBeforeUnmount,
+  computed,
+  inject,
+  watchEffect,
+} from 'vue';
 import { fetchGeneDetails } from '@/api/geneApi.js';
 import { logService } from '@/services/logService';
 import { geneDetailsConfig } from '@/config/geneDetailsConfig.js';
@@ -162,6 +169,11 @@ export default {
     const injectedRetryState = inject('retryState', null);
     const { retryStates } = injectedRetryState || useRetryState();
 
+    // The retry state is shared, so an abandoned request must not write to it.
+    const controller = new AbortController();
+    const { signal } = controller;
+    onBeforeUnmount(() => controller.abort());
+
     // Inject API cache instance
     const apiCache = inject(API_CACHE_KEY, null);
 
@@ -202,17 +214,18 @@ export default {
         const retryState = retryStates.gene;
 
         const result = await fetchGeneDetails(props.symbol, {
-          retryState,
+          signal,
           apiCache,
           onRetry: (err, attempt) => {
-            // Add params to onRetry
+            if (signal.aborted) return;
+            retryState.attempts = attempt;
             retryState.inProgress = true;
             logService.warn(
               `Retry attempt ${attempt} for gene ${props.symbol}: ${err.message}`,
             );
           },
           onSuccess: (attempts) => {
-            // Add params to onSuccess
+            if (signal.aborted) return;
             retryState.inProgress = false;
             if (attempts > 0) {
               logService.info(
@@ -221,6 +234,8 @@ export default {
             }
           },
         });
+
+        if (signal.aborted) return;
 
         // Handle the new response format with source information
         geneData.value = result.data;
@@ -236,11 +251,11 @@ export default {
           }, 3000);
         }
       } catch (err) {
+        if (signal.aborted) return;
         retryStates.gene.inProgress = false;
         logService.error(`Error fetching gene ${props.symbol}:`, err); // Log error
-        // Check if we've exhausted retry attempts
-        if (retryStates.gene.attempts >= 4) {
-          // Using default maxRetries value from retryWithBackoff
+        // fetchGeneDetails retries three times before giving up.
+        if (retryStates.gene.attempts >= 3) {
           isMaxRetriesError.value = true;
           error.value = `Maximum retry attempts reached for gene ${props.symbol}.`;
         } else {

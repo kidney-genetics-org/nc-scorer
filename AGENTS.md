@@ -5,7 +5,7 @@ NC-Scorer is a Vue application for kidney-disease variant prioritization. Preser
 ## Start here
 
 - Check `git status --short` and the active branch. Run commands from the intended checkout/worktree; preserve unrelated user changes.
-- Stack: Vue 3.5 Composition API, Vite 6, Vuetify 3, Pinia 3, Vue Router 4, Vitest 5 with Happy-DOM. `@/` resolves to `src/`.
+- Stack: Vue 3.5 Composition API, Vite 8, Vuetify 4, Pinia 4, Vue Router 4, Vitest 5 with Happy-DOM. `@/` resolves to `src/`.
 - Use a current Node 22 or 24 patch release; CI tests both. Install with `npm ci` when dependencies are missing. Do not replace `node_modules` while a server or test run uses it.
 - Read only the skill relevant to the task. Skills are plain Markdown and work without a particular agent vendor or plugin.
 
@@ -33,10 +33,11 @@ Every modification must pass these checks before commit or PR:
 
 ```sh
 npm run lint
+npm run format:check
 npm run typecheck
 npm run test:run
 npm run build
-# Or run all four in order:
+# Or run all five in order:
 npm run validate
 ```
 

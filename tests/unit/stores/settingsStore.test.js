@@ -7,6 +7,7 @@ beforeEach(() => setActivePinia(createPinia()));
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe('settings persistence', () => {
@@ -149,5 +150,28 @@ describe('settings persistence', () => {
     );
     localStorage.setItem('nc-scorer-cache-enabled', 'true');
     expect(useSettingsStore().isCacheEnabled).toBe(false);
+  });
+
+  it.each([
+    [true, 'INFO'],
+    [false, 'DEBUG'],
+  ])('defaults the log level with PROD=%s to %s', (prod, expected) => {
+    vi.stubEnv('PROD', prod);
+    expect(useSettingsStore().logLevel).toBe(expected);
+  });
+
+  it('resets a persisted default DEBUG once, then honours a deliberate choice', async () => {
+    vi.stubEnv('PROD', true);
+    localStorage.setItem(
+      'nc-scorer-settings',
+      JSON.stringify({ logLevel: 'DEBUG', isDarkMode: false }),
+    );
+    const settings = useSettingsStore();
+    expect(settings.logLevel).toBe('INFO');
+    expect(settings.isDarkMode).toBe(false);
+    settings.setLogLevel('DEBUG');
+    await nextTick();
+    setActivePinia(createPinia());
+    expect(useSettingsStore().logLevel).toBe('DEBUG');
   });
 });

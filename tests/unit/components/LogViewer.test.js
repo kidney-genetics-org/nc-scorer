@@ -136,7 +136,7 @@ describe('log viewer workflow', () => {
     logService.error('Report this');
     expect(logService.currentLogLevel.value).toBe(LogLevel.ERROR);
     expect(logService.entries.value.map((item) => item.displayMessage)).toEqual(
-      ['Report this'],
+      [expect.stringMatching(/^Cleared/), 'Report this'],
     );
   });
 

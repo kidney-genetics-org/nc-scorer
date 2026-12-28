@@ -5,9 +5,7 @@ on:
   push:
     branches: [main]
     paths-ignore:
-      - 'docs/**'
       - '.github/workflows/gh-pages.yml'
-      - '**/*.md'
 
 permissions:
   contents: read
@@ -63,7 +61,6 @@ jobs:
       contents: write # Allow @semantic-release/git to push new commits and tags
       issues: write # Allow @semantic-release/github to comment on issues/PRs
       pull-requests: write # Allow @semantic-release/github to comment on issues/PRs
-      id-token: write # Needed for some conditions/plugins potentially
     steps:
       - name: Checkout
         uses: actions/checkout@v7
