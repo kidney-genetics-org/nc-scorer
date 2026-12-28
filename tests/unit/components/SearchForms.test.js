@@ -92,6 +92,20 @@ describe('Scoring search submission', () => {
     expect(wrapper.vm.inheritance).toBe('Compound heterozygous (suspected)');
     wrapper.unmount();
   });
+  it('prefills a differently spelled inheritance label from a link', () => {
+    route.query = { inheritance: 'homozygous recessive' };
+    const wrapper = mountForm();
+    expect(wrapper.vm.inheritance).toBe('Homozygous recessive');
+    expect(wrapper.vm.error).toBe(null);
+    wrapper.unmount();
+  });
+  it('says so when the inheritance label of an edited search is not recognised', () => {
+    route.query = { inheritance: 'X-linked' };
+    const wrapper = mountForm();
+    expect(wrapper.vm.inheritance).toBe('Unknown');
+    expect(wrapper.vm.error).toContain('"X-linked"');
+    wrapper.unmount();
+  });
   it('does not prefill an unprovided segregation probability as complete evidence', () => {
     const wrapper = mountForm();
     expect(wrapper.vm.segregation).toBe('');

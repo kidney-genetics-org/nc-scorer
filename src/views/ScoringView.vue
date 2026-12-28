@@ -206,6 +206,7 @@ import {
   calculateNCS,
   formatScoreForTier,
   parseUnitScore,
+  resolveInheritance,
   resolveScoreTier,
 } from '@/utils/scoringUtils.js';
 import {
@@ -244,9 +245,13 @@ export default {
     const variantInput = computed(() =>
       scalarRouteValue(route.params.variantInput),
     );
-    const inheritance = computed(
-      () => routeSetting('inheritance') || 'Inherited dominant',
-    );
+    const inheritanceSetting = computed(() => {
+      const text = routeSetting('inheritance') || 'Inherited dominant';
+      const { inheritance: label, error } = resolveInheritance(text);
+      return { label: label ?? text, error };
+    });
+    // Unrecognised text keeps its raw form so the page shows what was entered.
+    const inheritance = computed(() => inheritanceSetting.value.label);
     // Handle 'null' string from ScoringSearch component - convert back to null
     const segregation = computed(() =>
       routeSetting('segregation') === 'null'
@@ -372,6 +377,8 @@ export default {
     const assessmentError = computed(() => {
       if (!assembly.value)
         return `${UNSUPPORTED_ASSEMBLY_MESSAGE} Use Edit Search to update it.`;
+      if (inheritanceSetting.value.error)
+        return `${inheritanceSetting.value.error}. Use Edit Search to select the pattern.`;
       if (isCompoundHet.value && !variantInput2.value.trim()) {
         return 'A second variant is required for this inheritance pattern. Use Edit Search to provide it.';
       }

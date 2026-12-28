@@ -180,6 +180,7 @@ import {
   calculateNCS,
   calculateInheritanceScore,
   parseUnitScore,
+  resolveInheritance,
   safeParseScore,
   validateScore,
 } from '@/utils/scoringUtils';
@@ -190,8 +191,13 @@ import {
 const ncs = calculateNCS(0.8, 0.9, 0.7); // 0.8*4 + 0.9*4 + 0.7*2 = 8.2
 
 // Inheritance score, including the 0.8 factor applied to this component alone
-// when segregation is expected but missing.
-const inheritance = calculateInheritanceScore('Autosomal dominant', null);
+// when segregation is expected but missing. Throws for a pattern that is not one
+// of the configured labels.
+const inheritance = calculateInheritanceScore('Inherited dominant', null); // 0.32
+
+// Resolve a user-supplied label (case, spacing, hyphens and underscores are
+// ignored). `inheritance` is null and `error` is set when it is unrecognised.
+resolveInheritance('de novo'); // { inheritance: 'Denovo', error: '' }
 
 // Parse measured evidence: keeps a valid 0, returns null for missing/invalid.
 parseUnitScore('0'); // 0

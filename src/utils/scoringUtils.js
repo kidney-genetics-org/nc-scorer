@@ -70,6 +70,43 @@ function computeVariantScore(
   return baseScore + (1 - baseScore) * rawFactor;
 }
 
+/** Collapse case, hyphens, underscores and repeated whitespace for matching. */
+const inheritanceLookupKey = (label) =>
+  String(label)
+    .toLowerCase()
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/**
+ * Map of accepted spellings to their canonical inheritance key. Built from the
+ * documented labels so a configuration change cannot leave this list stale.
+ *
+ * The former labels "X-linked" and "Compound heterozygous" are absent on
+ * purpose: each was split into two patterns with different scores.
+ */
+const INHERITANCE_ALIASES = new Map(
+  Object.keys(baseScores).map((label) => [inheritanceLookupKey(label), label]),
+);
+INHERITANCE_ALIASES.set('de novo', 'Denovo');
+
+/**
+ * Resolve user-supplied inheritance text to a canonical key.
+ *
+ * @param {string} text - Raw inheritance text from a form, link or batch line.
+ * @param {string[]} [labels] - Labels to suggest when the text is unrecognised.
+ * @returns {{ inheritance: string|null, error: string }} Canonical key, or an
+ *   error without a final period, so callers can add how to correct it.
+ */
+export function resolveInheritance(text, labels = Object.keys(baseScores)) {
+  const inheritance = INHERITANCE_ALIASES.get(inheritanceLookupKey(text));
+  if (inheritance) return { inheritance, error: '' };
+  return {
+    inheritance: null,
+    error: `Unrecognised inheritance pattern "${String(text).trim()}". Use one of: ${labels.join(', ')} (case-insensitive; "de novo" is accepted for Denovo)`,
+  };
+}
+
 /**
  * Calculates the final inheritance score from a pattern and segregation p-value.
  * This is extracted from InheritanceCard.vue for reuse in batch processing.
@@ -82,14 +119,16 @@ function computeVariantScore(
  * Patterns listed in `noSegregationPatterns` carry no segregation information,
  * so any supplied p-value is ignored and no missing-data penalty applies.
  *
- * @param {string} inheritance - Inheritance pattern (e.g., 'Denovo', 'Inherited dominant')
+ * @param {string} inheritance - Canonical inheritance pattern (e.g., 'Denovo', 'Inherited dominant')
  * @param {string|number|null} segregation - Segregation p-value, or null if missing
  * @returns {number} - Final inheritance score (0-1 range)
+ * @throws {Error} - If the pattern is not a canonical label or the p-value is invalid.
  */
 export function calculateInheritanceScore(inheritance, segregation) {
-  const baseScore = Object.hasOwn(baseScores, inheritance)
-    ? baseScores[inheritance]
-    : 0.1;
+  if (!Object.hasOwn(baseScores, inheritance)) {
+    throw new Error(`Unrecognised inheritance pattern "${inheritance}"`);
+  }
+  const baseScore = baseScores[inheritance];
 
   // De novo, unknown and unphased compound heterozygous cases produce no
   // informative meioses, so segregation analysis is not available for them.

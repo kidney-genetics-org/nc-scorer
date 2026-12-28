@@ -10,6 +10,8 @@ Open the [NC-Scorer application](https://nc-scorer.kidney-genetics.org/), or use
 4. If a segregation field appears, enter a **p-value** from **0 to 1**, or leave it blank when unknown.
 5. Select **Calculate score**, then review the gene, variant, and inheritance evidence alongside the combined score.
 
+A saved scoring link may spell the pattern with different case, spacing, hyphens or underscores. A link whose pattern is not recognised shows an error and **no score**. The former labels `X-linked` and `Compound heterozygous` are not accepted, because each was replaced by two patterns with different scores; use **Edit Search** to select one. A link without any pattern is scored as **Inherited dominant**.
+
 The example links open assessments with their listed inheritance and assembly settings. Use **Edit Search** on the result page to return to the form with your current inputs.
 
 ### Segregation evidence

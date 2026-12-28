@@ -496,6 +496,46 @@ describe('ScoringView View (ScoringView.vue)', () => {
     });
   });
 
+  const completeScores = (wrapper) => {
+    wrapper.vm.handleVariantScoreUpdate({
+      score: 0.9,
+      prioritizedGeneSymbol: 'PKD1',
+    });
+    wrapper.vm.handleGeneScoreUpdate({ score: 0.94, symbol: 'PKD1' });
+    wrapper.vm.handleInheritanceScoreUpdate({ score: 0.1 });
+  };
+
+  it.each(['Autosomal dominant', 'X-linked', 'constructor', ' '])(
+    'refuses to score or export the unrecognised inheritance label "%s"',
+    async (label) => {
+      mockRoute.query = { inheritance: label };
+      const wrapper = mountScoring();
+      completeScores(wrapper);
+      await wrapper.vm.$nextTick();
+      expect(wrapper.vm.combinedScoreAvailable).toBe(false);
+      expect(wrapper.text()).toContain('Unrecognised inheritance pattern');
+      expect(wrapper.text()).toContain('X-linked recessive');
+      expect(wrapper.text()).toContain('Compound heterozygous (confirmed)');
+      wrapper.vm.downloadResults();
+      expect(exportUtils.generateCSV).not.toHaveBeenCalled();
+      wrapper.unmount();
+    },
+  );
+
+  it.each([
+    ['de novo', 'Denovo'],
+    ['inherited  Dominant ', 'Inherited dominant'],
+    [undefined, 'Inherited dominant'],
+  ])('reads the inheritance label %s as %s', async (label, canonical) => {
+    mockRoute.params.inheritance = label;
+    const wrapper = mountScoring();
+    completeScores(wrapper);
+    await wrapper.vm.$nextTick();
+    expect(wrapper.vm.inheritance).toBe(canonical);
+    expect(wrapper.vm.combinedScoreAvailable).toBe(true);
+    wrapper.unmount();
+  });
+
   it('refuses a compound assessment whose two variants are in different genes', async () => {
     mockRoute.query = {
       inheritance: 'Compound heterozygous (confirmed)',
