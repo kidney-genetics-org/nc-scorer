@@ -71,7 +71,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: '22.x'
+          node-version: '26.x' # semantic-release 26 needs >=26.13
           cache: 'npm'
 
       - name: Install dependencies
