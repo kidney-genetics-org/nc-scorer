@@ -174,7 +174,10 @@ describe('application bootstrap', { timeout: 20000 }, () => {
     await import('@/main.js');
     expect(document.querySelector('main')).toBeNull();
     const { logService } = await import('@/services/logService');
-    logService.entries.value.splice(0);
+    logService.clear();
+    const cleared = expect.stringMatching(/^Cleared \d+ log entries$/);
+    const messages = () =>
+      logService.entries.value.map((entry) => entry.displayMessage);
 
     const lcp = observers.find(
       (observer) => observer.options.type === 'largest-contentful-paint',
@@ -186,7 +189,7 @@ describe('application bootstrap', { timeout: 20000 }, () => {
     expect(fid.options.buffered).toBe(true);
     lcp.callback({ getEntries: () => [] });
     fid.callback({ getEntries: () => [] });
-    expect(logService.entries.value).toEqual([]);
+    expect(messages()).toEqual([cleared]);
 
     lcp.callback({
       getEntries: () => [
@@ -198,9 +201,8 @@ describe('application bootstrap', { timeout: 20000 }, () => {
     fid.callback({
       getEntries: () => [{ startTime: 200, processingStart: 206.7 }],
     });
-    expect(
-      logService.entries.value.map((entry) => entry.displayMessage),
-    ).toEqual([
+    expect(messages()).toEqual([
+      cleared,
       'LCP: 120ms - H1',
       'LCP: 150ms - unknown element',
       'LCP: 180ms - unknown element',

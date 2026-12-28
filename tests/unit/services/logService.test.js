@@ -107,4 +107,32 @@ describe('log buffer', () => {
     expect(logService.entries.value).toHaveLength(50);
     expect(messages()[0]).toBe('entry-10');
   });
+
+  it('notifies an open viewer of every write', () => {
+    const count = computed(() => logService.entries.value);
+    const before = count.value;
+    logService.info('Later entry');
+    expect(count.value).not.toBe(before);
+    expect(count.value.at(-1).displayMessage).toBe('Later entry');
+  });
+
+  it('keeps the name, message and stack of logged errors', () => {
+    const error = Object.assign(new TypeError('boom'), { code: 'E_TEST' });
+    const expected = {
+      name: 'TypeError',
+      message: 'boom',
+      stack: error.stack,
+      code: 'E_TEST',
+    };
+    const circular = Object.assign(new TypeError('boom'), { code: 'E_TEST' });
+    circular.stack = error.stack;
+    circular.self = circular;
+    logService.error('direct', error);
+    logService.error('nested', { error });
+    logService.error('circular', circular);
+    const [direct, nested, looped] = logService.entries.value.slice(-3);
+    expect(direct.rawData).toEqual(expected);
+    expect(nested.rawData).toEqual({ error: expected });
+    expect(looped.rawData).toEqual({ ...expected, self: '[Circular]' });
+  });
 });

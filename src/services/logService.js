@@ -230,6 +230,15 @@ function setConsoleEcho(enabled) {
 }
 
 /**
+ * Copy an error with its built-in fields, which are not enumerable and would
+ * otherwise be lost when the entry is serialized.
+ * @param {Error} error
+ */
+function errorFields(error) {
+  return { name: error.name, message: error.message, stack: error.stack };
+}
+
+/**
  * Safe approach to clone objects that might contain circular references or non-cloneable items
  * @param {any} obj - Object to clone
  * @returns {any} Cloned object with circular references handled
@@ -241,7 +250,11 @@ function safeClone(obj) {
 
   try {
     // Try JSON serialization (fast but limited)
-    return JSON.parse(JSON.stringify(obj));
+    return JSON.parse(
+      JSON.stringify(obj, (_key, value) =>
+        value instanceof Error ? { ...value, ...errorFields(value) } : value,
+      ),
+    );
   } catch {
     // Fallback to manual cloning for more complex objects
     const seen = new WeakMap();
@@ -279,7 +292,7 @@ function safeClone(obj) {
       }
 
       // Handle regular objects
-      const result = {};
+      const result = item instanceof Error ? errorFields(item) : {};
       seen.set(item, result);
 
       // Recursively clone own properties
@@ -330,7 +343,8 @@ export const logService = {
   version: computed(() => version.value),
   entries: computed(() => {
     version.value;
-    return state.logEntries;
+    // A new array per version, or dependents would see an unchanged value.
+    return [...state.logEntries];
   }),
   currentLogLevel: computed(() => {
     version.value;
