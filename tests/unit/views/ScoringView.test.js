@@ -526,7 +526,7 @@ describe('ScoringView View (ScoringView.vue)', () => {
   it.each([
     ['de novo', 'Denovo'],
     ['inherited  Dominant ', 'Inherited dominant'],
-    [undefined, 'Inherited dominant'],
+    [undefined, 'Unknown'],
   ])('reads the inheritance label %s as %s', async (label, canonical) => {
     mockRoute.params.inheritance = label;
     const wrapper = mountScoring();

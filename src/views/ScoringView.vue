@@ -247,7 +247,7 @@ export default {
       scalarRouteValue(route.params.variantInput),
     );
     const inheritanceSetting = computed(() => {
-      const text = routeSetting('inheritance') || 'Inherited dominant';
+      const text = routeSetting('inheritance') || 'Unknown';
       const { inheritance: label, error } = resolveInheritance(text);
       return { label: label ?? text, error };
     });
