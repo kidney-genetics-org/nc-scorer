@@ -37,6 +37,24 @@ export function isSameAllele(first, second) {
 }
 
 /**
+ * Report a reference allele that differs from the one VEP annotated against.
+ * VEP shifts an indel along its repeat, which only rotates the sequence
+ * (TCT becomes CTT), so a rotation is not a mismatch.
+ *
+ * @param {Object[]} [transcripts] - Transcript consequences for one variant.
+ * @returns {{given: string, used: string}|null} The first discrepancy found.
+ */
+export function findRefMismatch(transcripts) {
+  for (const { given_ref: given, used_ref: used } of transcripts ?? []) {
+    if (!given || !used) continue;
+    const isRotation =
+      given.length === used.length && (used + used).includes(given);
+    if (!isRotation) return { given, used };
+  }
+  return null;
+}
+
+/**
  * Say which allele was scored when the submitted identifier has several, as most
  * rsIDs and protein changes do. Only the first annotation of an input is scored.
  *

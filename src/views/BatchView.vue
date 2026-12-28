@@ -355,7 +355,7 @@ import {
   resolveInheritance,
   resolveScoreTier,
 } from '@/utils/scoringUtils.js';
-import { getAlleleNotice } from '@/utils/transcriptUtils.js';
+import { findRefMismatch, getAlleleNotice } from '@/utils/transcriptUtils.js';
 import { normalizeVariant, validateVariant } from '@/utils/validationUtils.js';
 import {
   baseScores,
@@ -629,10 +629,8 @@ function assignAnnotationToRow(
     return;
   }
   row.geneSymbol = getPrioritizedGeneSymbol(annotation) || 'N/A';
-  const mismatch = annotation.transcript_consequences?.find(
-    (tc) => tc?.given_ref && tc.used_ref && tc.given_ref !== tc.used_ref,
-  );
-  if (mismatch) addReferenceNotice(row, mismatch.given_ref, mismatch.used_ref);
+  const mismatch = findRefMismatch(annotation.transcript_consequences);
+  if (mismatch) addReferenceNotice(row, mismatch.given, mismatch.used);
   addNotice(row, getAlleleNotice(annotations, submitted));
 }
 

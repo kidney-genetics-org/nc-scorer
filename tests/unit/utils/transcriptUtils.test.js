@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  findRefMismatch,
   formatTranscriptOptions,
   getAlleleNotice,
   prioritizeTranscript,
@@ -27,6 +28,21 @@ describe('identifiers with several alleles', () => {
     expect(getAlleleNotice(annotations, 'rs1')).toBe('');
     expect(getAlleleNotice(undefined, 'rs1')).toBe('');
   });
+});
+
+describe('findRefMismatch', () => {
+  it.each([
+    ['T', 'C', { given: 'T', used: 'C' }],
+    ['T', 'T', null],
+    // CFTR c.1521_1523del: VEP shifts the deletion along its repeat.
+    ['TCT', 'CTT', null],
+    ['TCT', 'CTG', { given: 'TCT', used: 'CTG' }],
+  ])(
+    'compares submitted %s with reference %s',
+    (given_ref, used_ref, result) => {
+      expect(findRefMismatch([{}, { given_ref, used_ref }])).toEqual(result);
+    },
+  );
 });
 
 describe('MANE Select transcripts', () => {
