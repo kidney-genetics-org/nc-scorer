@@ -1,3 +1,13 @@
+## [3.9.2](https://github.com/kidney-genetics-org/nc-scorer/compare/v3.9.1...v3.9.2) (2026-12-28)
+
+### Bug Fixes
+
+* **deps:** update variant-linker to 4.1.0 ([804c2f2](https://github.com/kidney-genetics-org/nc-scorer/commit/804c2f2ab85e4bdc6aefd442f2fa50d8bcd9f6a0))
+* reject unscorable inheritance input and name the scored allele ([#148](https://github.com/kidney-genetics-org/nc-scorer/issues/148)) ([0ce29d3](https://github.com/kidney-genetics-org/nc-scorer/commit/0ce29d36b5101a756851a40cb437b78fa62b1b05))
+* **scoring:** reject compound pairs of one allele or an unresolved gene ([5495346](https://github.com/kidney-genetics-org/nc-scorer/commit/5495346ec8655bf896f4e561d9a45e800d61962d))
+* **scoring:** reject unrecognised inheritance labels in scoring links ([6779fb9](https://github.com/kidney-genetics-org/nc-scorer/commit/6779fb9c1788f2006daeb6a4e7bc13ad5d5e1bcf))
+* **variant:** say which allele was scored when an identifier has several ([7c94bb1](https://github.com/kidney-genetics-org/nc-scorer/commit/7c94bb12aa350f158570f1f08006291365707b30))
+
 ## [3.9.1](https://github.com/kidney-genetics-org/nc-scorer/compare/v3.9.0...v3.9.1) (2026-12-28)
 
 
