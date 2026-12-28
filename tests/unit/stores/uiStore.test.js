@@ -32,6 +32,35 @@ describe('retry notifications', () => {
       );
     },
   );
+
+  it('replaces the visible retry message instead of queueing another', () => {
+    store.notifyRetry('1-100-A-G', 1, 'busy', 2);
+    store.notifyRetry('2-200-C-T', 1, 'busy', 2);
+    expect(store.notification.message).toContain('2-200-C-T');
+    expect(store.notification.queue).toHaveLength(0);
+  });
+
+  it('keeps one queued retry message behind other notifications', async () => {
+    store.notifyError('failed');
+    store.notifyRetry('1-100-A-G', 1, 'busy', 2);
+    store.notifyRetry('2-200-C-T', 1, 'busy', 2);
+    store.notifySuccess('recovered');
+    expect(store.notification.message).toBe('failed');
+    expect(store.notification.queue.map((item) => item.message)).toEqual([
+      'Retry 1/2 for variant 2-200-C-T: busy',
+      'recovered',
+    ]);
+
+    // A later retry must not overwrite an ordinary message shown after one.
+    for (const shown of ['2-200-C-T', 'recovered']) {
+      store.closeNotification();
+      vi.advanceTimersByTime(300);
+      expect(store.notification.message).toContain(shown);
+    }
+    store.notifyRetry('3-300-G-A', 1, 'busy', 2);
+    expect(store.notification.message).toBe('recovered');
+    expect(store.notification.queue).toHaveLength(1);
+  });
 });
 
 describe('notification queue', () => {
