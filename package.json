@@ -77,7 +77,6 @@
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
-    "eslint-plugin-prettier": "^5.5.7",
     "eslint-plugin-vue": "^10.14.0",
     "globals": "^17.15.1",
     "happy-dom": "^21.0.4",
