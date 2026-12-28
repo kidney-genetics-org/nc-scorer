@@ -108,6 +108,7 @@ import {
   normalizeVariant,
 } from '@/utils/validationUtils';
 import { normalizeAssembly } from '@/utils/assemblyUtils';
+import { resolveInheritance } from '@/utils/scoringUtils';
 
 const router = useRouter();
 const route = useRoute();
@@ -131,15 +132,10 @@ const inheritanceOptions = [
   'Compound heterozygous (suspected)',
   'Unknown',
 ];
-const initialInheritance = scalar(
-  route.query.inheritance ?? route.params.inheritance,
-  'Unknown',
+const initialInheritance = resolveInheritance(
+  scalar(route.query.inheritance ?? route.params.inheritance) || 'Unknown',
 );
-const inheritance = ref(
-  inheritanceOptions.includes(initialInheritance)
-    ? initialInheritance
-    : 'Unknown',
-);
+const inheritance = ref(initialInheritance.inheritance ?? 'Unknown');
 const segregation = ref(
   scalar(route.query.segregation ?? route.params.segregation),
 );
@@ -159,7 +155,13 @@ const showSecondVariantInput = computed(() =>
 );
 const variantRules = [validateVariant];
 const segregationRules = [validateSegregation];
-const error = ref(null);
+const error = ref(
+  /** @type {string|boolean|null} */ (
+    initialInheritance.error
+      ? `${initialInheritance.error}. The form is set to Unknown until you select a pattern.`
+      : null
+  ),
+);
 const examples = [
   {
     label: '1-55051215-G-GA',

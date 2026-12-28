@@ -166,7 +166,6 @@ it('keeps the ignored note hidden when no segregation value is supplied', () => 
 it.each([
   ['Inherited dominant', null, 0.32, true],
   ['Unknown', null, 0.1, false],
-  ['Unrecognized', 1, 0.1, false],
 ])(
   'explains missing segregation for %s',
   (inheritance, segregation, score, penalized) => {
@@ -175,6 +174,21 @@ it.each([
     });
     expect(wrapper.vm.finalScore).toBeCloseTo(score);
     expect(wrapper.text().includes('Score penalized')).toBe(penalized);
+    wrapper.unmount();
+  },
+);
+
+it.each(['Autosomal dominant', 'constructor'])(
+  'emits no score for the unrecognised inheritance pattern %s',
+  (inheritance) => {
+    const wrapper = mountWithPlugins(InheritanceCard, {
+      props: { inheritance, segregation: null },
+    });
+    const [emitted] = wrapper.emitted('inheritance-score-updated')[0];
+    expect(emitted.score).toBe(null);
+    expect(emitted.baseScore).toBe(null);
+    expect(wrapper.text()).toContain(inheritance);
+    expect(wrapper.text()).not.toContain('Score penalized');
     wrapper.unmount();
   },
 );

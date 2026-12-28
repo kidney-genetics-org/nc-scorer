@@ -10,6 +10,54 @@ function isManeSelect(transcript) {
 }
 
 /**
+ * Whether two annotations describe one allele. An indel in a repeat has several
+ * valid coordinate spellings, so equal HGVSc on a shared transcript counts too:
+ * VEP shifts HGVS to one position whatever the input was.
+ *
+ * ponytail: outside transcripts there is no HGVSc, so two spellings of one
+ * indel there are not matched; left-align against the reference if that matters.
+ *
+ * @param {Object} [first] - VEP annotation of the first variant.
+ * @param {Object} [second] - VEP annotation of the second variant.
+ * @returns {boolean} True when both resolve to the same allele.
+ */
+export function isSameAllele(first, second) {
+  if (!first || !second) return false;
+  if (
+    first.variantKey &&
+    first.variantKey.toUpperCase() === second.variantKey?.toUpperCase()
+  )
+    return true;
+  const hgvsc = new Set(
+    first.transcript_consequences?.map((tc) => tc.hgvsc).filter(Boolean),
+  );
+  return Boolean(
+    second.transcript_consequences?.some((tc) => hgvsc.has(tc.hgvsc)),
+  );
+}
+
+/**
+ * Say which allele was scored when the submitted identifier has several, as most
+ * rsIDs and protein changes do. Only the first annotation of an input is scored.
+ *
+ * @param {Object[]|undefined} annotations - Annotations of the whole response.
+ * @param {string} submitted - Identifier as sent for analysis.
+ * @returns {string} The notice, or '' when there is one allele.
+ */
+export function getAlleleNotice(annotations, submitted) {
+  const alleles = [
+    ...new Set(
+      (annotations ?? [])
+        .filter((annotation) => annotation?.originalInput === submitted)
+        .map((annotation) => annotation.variantKey)
+        .filter(Boolean),
+    ),
+  ];
+  if (alleles.length < 2) return '';
+  return `${submitted} stands for several alleles: ${alleles.join(', ')}. Only ${alleles[0]} was scored; enter the coordinates of the allele you mean.`;
+}
+
+/**
  * Prioritizes transcripts based on:
  * 1. MANE Select transcript status
  * 2. Impact severity (HIGH > MODERATE > LOW > MODIFIER)

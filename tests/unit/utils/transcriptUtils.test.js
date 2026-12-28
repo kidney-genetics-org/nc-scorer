@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatTranscriptOptions,
+  getAlleleNotice,
   prioritizeTranscript,
 } from '@/utils/transcriptUtils.js';
 
@@ -10,6 +11,23 @@ const transcripts = [
   { transcript_id: 'STRING', impact: 'MODIFIER', mane: 'MANE_Select' },
   { transcript_id: 'NONE', impact: 'MODERATE' },
 ];
+
+describe('identifiers with several alleles', () => {
+  const allele = (originalInput, variantKey) => ({ originalInput, variantKey });
+
+  it('names the scored allele and the others', () => {
+    const annotations = [
+      allele('rs334', '11-5227002-T-A'),
+      allele('rs334', '11-5227002-T-C'),
+      allele('rs1', '1-1-A-C'),
+    ];
+    expect(getAlleleNotice(annotations, 'rs334')).toBe(
+      'rs334 stands for several alleles: 11-5227002-T-A, 11-5227002-T-C. Only 11-5227002-T-A was scored; enter the coordinates of the allele you mean.',
+    );
+    expect(getAlleleNotice(annotations, 'rs1')).toBe('');
+    expect(getAlleleNotice(undefined, 'rs1')).toBe('');
+  });
+});
 
 describe('MANE Select transcripts', () => {
   it('preselects MANE Select over a higher-impact MANE Plus Clinical', () => {

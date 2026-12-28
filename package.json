@@ -53,7 +53,7 @@
     "axios": "^1.23.0",
     "driver.js": "^1.14.0",
     "pinia": "^4.1.1",
-    "variant-linker": "^4.0.1",
+    "variant-linker": "^4.1.0",
     "vue": "^3.5.48",
     "vue-router": "^4.5.0",
     "vuetify": "^4.4.2",

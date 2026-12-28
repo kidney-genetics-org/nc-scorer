@@ -4,11 +4,13 @@ Open the [NC-Scorer application](https://nc-scorer.kidney-genetics.org/), or use
 
 ## Score a variant
 
-1. Enter a variant in VCF-style notation, such as `1-55051215-G-GA`, or HGVS notation, such as `NM_001009944.3:c.11935C>T`.
+1. Enter a variant in VCF-style notation, such as `1-55051215-G-GA`, or HGVS notation, such as `NM_001009944.3:c.11935C>T`. A protein change can stand for several DNA changes; the app scores the first one and names it, so enter coordinates to choose another.
 2. Choose the genome assembly: **GRCh38 / hg38** or **GRCh37 / hg19**. It must match your variant coordinates.
-3. Select the inheritance pattern. For compound heterozygous analysis, enter the required second variant.
+3. Select the inheritance pattern. For compound heterozygous analysis, enter the required second variant. Both variants must resolve to the same gene and must be different alleles; otherwise the page explains the problem and shows no score. The same allele is recognised across notations. Enter a homozygous variant once, under **Homozygous recessive**.
 4. If a segregation field appears, enter a **p-value** from **0 to 1**, or leave it blank when unknown.
 5. Select **Calculate score**, then review the gene, variant, and inheritance evidence alongside the combined score.
+
+A saved scoring link may spell the pattern with different case, spacing, hyphens or underscores. A link whose pattern is not recognised shows an error and **no score**. The former labels `X-linked` and `Compound heterozygous` are not accepted, because each was replaced by two patterns with different scores; use **Edit Search** to select one. A link without any pattern is scored as **Inherited dominant**.
 
 The example links open assessments with their listed inheritance and assembly settings. Use **Edit Search** on the result page to return to the form with your current inputs.
 

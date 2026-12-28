@@ -172,6 +172,7 @@ describe('ScoringView View (ScoringView.vue)', () => {
       prioritizedGeneSymbol: 'PKD1',
       selectedTranscript: { transcript_id: 'T1', cadd_phred: 0 },
       secondVariantData: {
+        prioritizedGeneSymbol: 'PKD1',
         selectedTranscript: { transcript_id: 'T2', cadd_phred: 0 },
         frequencyExtracted: { gnomade: 0, gnomadg: 0 },
       },
@@ -496,6 +497,46 @@ describe('ScoringView View (ScoringView.vue)', () => {
     });
   });
 
+  const completeScores = (wrapper) => {
+    wrapper.vm.handleVariantScoreUpdate({
+      score: 0.9,
+      prioritizedGeneSymbol: 'PKD1',
+    });
+    wrapper.vm.handleGeneScoreUpdate({ score: 0.94, symbol: 'PKD1' });
+    wrapper.vm.handleInheritanceScoreUpdate({ score: 0.1 });
+  };
+
+  it.each(['Autosomal dominant', 'X-linked', 'constructor', ' '])(
+    'refuses to score or export the unrecognised inheritance label "%s"',
+    async (label) => {
+      mockRoute.query = { inheritance: label };
+      const wrapper = mountScoring();
+      completeScores(wrapper);
+      await wrapper.vm.$nextTick();
+      expect(wrapper.vm.combinedScoreAvailable).toBe(false);
+      expect(wrapper.text()).toContain('Unrecognised inheritance pattern');
+      expect(wrapper.text()).toContain('X-linked recessive');
+      expect(wrapper.text()).toContain('Compound heterozygous (confirmed)');
+      wrapper.vm.downloadResults();
+      expect(exportUtils.generateCSV).not.toHaveBeenCalled();
+      wrapper.unmount();
+    },
+  );
+
+  it.each([
+    ['de novo', 'Denovo'],
+    ['inherited  Dominant ', 'Inherited dominant'],
+    [undefined, 'Inherited dominant'],
+  ])('reads the inheritance label %s as %s', async (label, canonical) => {
+    mockRoute.params.inheritance = label;
+    const wrapper = mountScoring();
+    completeScores(wrapper);
+    await wrapper.vm.$nextTick();
+    expect(wrapper.vm.inheritance).toBe(canonical);
+    expect(wrapper.vm.combinedScoreAvailable).toBe(true);
+    wrapper.unmount();
+  });
+
   it('refuses a compound assessment whose two variants are in different genes', async () => {
     mockRoute.query = {
       inheritance: 'Compound heterozygous (confirmed)',
@@ -536,6 +577,101 @@ describe('ScoringView View (ScoringView.vue)', () => {
     expect(wrapper.vm.combinedScoreAvailable).toBe(true);
     expect(wrapper.text()).not.toMatch(/same gene/i);
     wrapper.unmount();
+  });
+
+  describe('compound heterozygous pair', () => {
+    const annotationOf = (variantKey, ...hgvsc) => ({
+      variantKey,
+      transcript_consequences: hgvsc.map((value) => ({ hgvsc: value })),
+    });
+    const scorePair = async (first, second, secondGene = 'CFTR') => {
+      mockRoute.query = {
+        inheritance: 'Compound heterozygous (confirmed)',
+        variant2: 'second-variant',
+      };
+      const wrapper = mountScoring();
+      wrapper.vm.handleVariantScoreUpdate({
+        score: 0.9,
+        prioritizedGeneSymbol: 'CFTR',
+        geneSummary: { fullAnnotation: first },
+        secondVariantData: {
+          prioritizedGeneSymbol: secondGene,
+          geneSummary: { fullAnnotation: second },
+        },
+      });
+      wrapper.vm.handleGeneScoreUpdate({ score: 0.94, symbol: 'CFTR' });
+      wrapper.vm.handleInheritanceScoreUpdate({ score: 0.8 });
+      await wrapper.vm.$nextTick();
+      return wrapper;
+    };
+    const expectNoScore = (wrapper) => {
+      expect(wrapper.vm.combinedScoreAvailable).toBe(false);
+      wrapper.vm.downloadResults();
+      expect(exportUtils.generateCSV).not.toHaveBeenCalled();
+    };
+
+    it.each([
+      [
+        'the same coordinates',
+        annotationOf('7-117559593-T-C'),
+        annotationOf('7-117559593-T-C'),
+      ],
+      [
+        // Both spellings are c.1521_1523del in VEP; the repeat allows either.
+        'two spellings of one deletion',
+        annotationOf('7-117559590-ATCT-A', 'NM_000492.4:c.1521_1523del'),
+        annotationOf('7-117559591-TCTT-T', 'NM_000492.4:c.1521_1523del'),
+      ],
+    ])('refuses %s as two alleles', async (_, first, second) => {
+      const wrapper = await scorePair(first, second);
+      expectNoScore(wrapper);
+      expect(wrapper.text()).toContain('same allele');
+      expect(wrapper.text()).toContain('Homozygous recessive');
+      wrapper.unmount();
+    });
+
+    it('scores two different alleles at one position', async () => {
+      const wrapper = await scorePair(
+        annotationOf('7-117559593-T-C', 'NM_000492.4:c.1522T>C'),
+        annotationOf('7-117559593-T-G', 'NM_000492.4:c.1522T>G'),
+      );
+      expect(wrapper.vm.combinedScoreAvailable).toBe(true);
+      wrapper.unmount();
+    });
+
+    it.each(['', 'N/A', null])(
+      'refuses a second variant whose gene is %s',
+      async (gene) => {
+        const wrapper = await scorePair(
+          annotationOf('7-117559593-T-C'),
+          annotationOf('7-50000000-T-A'),
+          gene,
+        );
+        expectNoScore(wrapper);
+        expect(wrapper.text()).toContain(
+          'No gene could be resolved for the second variant',
+        );
+        wrapper.unmount();
+      },
+    );
+
+    it('shows no pair error while loading and keeps the message of a failed variant', async () => {
+      mockRoute.query = {
+        inheritance: 'Compound heterozygous (confirmed)',
+        variant2: 'chr16-2138714-C-T',
+      };
+      const wrapper = mountScoring();
+      expect(wrapper.vm.assessmentError).toBe('');
+      wrapper.vm.handleVariantScoreUpdate({
+        score: null,
+        error: 'Annotation request failed.',
+        prioritizedGeneSymbol: '',
+      });
+      expect(wrapper.vm.assessmentError).toBe(
+        'Annotation request failed. Use Edit Search to try the assessment again.',
+      );
+      wrapper.unmount();
+    });
   });
 
   it('records an imputed CADD score in the export', () => {

@@ -83,11 +83,6 @@ describe('Nephro Candidate Score (NCS) - Mathematical Engine', () => {
       },
     );
 
-    it('defaults to base score 0.1 for unrecognized inheritance patterns', () => {
-      const score = calculateInheritanceScore('NonExistentPattern', 1.0);
-      expect(score).toBeCloseTo(0.1, 6);
-    });
-
     it('boosts score towards 1.0 when segregation p-value is significant (p <= gamma)', () => {
       // For p <= 0.001, rawFactor reaches 1.0, boosting score to 1.0
       const score = calculateInheritanceScore('Inherited dominant', 0.0005);

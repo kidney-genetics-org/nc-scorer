@@ -142,6 +142,9 @@ export default {
         ? Number(segregationValue.value)
         : null;
     });
+    const recognised = computed(() =>
+      Object.hasOwn(baseScores, props.inheritance),
+    );
     // Segregation analysis is not available for de novo, unknown and unphased
     // compound heterozygous cases, so the field is not read at all for them.
     const segregationApplies = computed(
@@ -170,14 +173,12 @@ export default {
 
     // Determine the base score for the current inheritance pattern (for emit compatibility)
     const baseScore = computed(() =>
-      Object.hasOwn(baseScores, props.inheritance)
-        ? baseScores[props.inheritance]
-        : 0.1,
+      recognised.value ? baseScores[props.inheritance] : null,
     );
 
     // Compute the final inheritance score using centralized logic
     const finalScore = computed(() => {
-      if (invalidSegregation.value) return null;
+      if (!recognised.value || invalidSegregation.value) return null;
       return calculateInheritanceScore(
         props.inheritance,
         segregationValue.value,
@@ -188,7 +189,9 @@ export default {
     const wasPenalized = computed(() => {
       const isSegregationMissing =
         segregationValue.value === null || segregationValue.value === '';
-      return segregationApplies.value && isSegregationMissing;
+      return (
+        recognised.value && segregationApplies.value && isSegregationMissing
+      );
     });
 
     // Format the final score to two decimal places for consistency.

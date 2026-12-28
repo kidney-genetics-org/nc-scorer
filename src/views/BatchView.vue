@@ -352,8 +352,10 @@ import {
   calculateNCS,
   formatScoreForTier,
   parseUnitScore,
+  resolveInheritance,
   resolveScoreTier,
 } from '@/utils/scoringUtils.js';
+import { getAlleleNotice } from '@/utils/transcriptUtils.js';
 import { normalizeVariant, validateVariant } from '@/utils/validationUtils.js';
 import {
   baseScores,
@@ -365,56 +367,32 @@ const hasTranscriptVersion = (variant) => /^[A-Z]{2}_\d+\.\d+:/i.test(variant);
 const stripTranscriptVersion = (variant) =>
   variant.replace(/(\.[0-9]+)(:)/, '$2');
 
-/** Canonical inheritance labels, in documented order. */
-const INHERITANCE_LABELS = Object.keys(baseScores);
-
 /**
  * Labels batch scoring can actually score. Compound heterozygous patterns are
  * recognised - so they get their own explanation rather than "unrecognised" -
  * but they need two variants, which batch input cannot express.
  */
-const SCORABLE_INHERITANCE_LABELS = INHERITANCE_LABELS.filter(
+const SCORABLE_INHERITANCE_LABELS = Object.keys(baseScores).filter(
   (label) => !requiresSecondVariant.includes(label),
 );
 
-/** Collapse case, hyphens, underscores and repeated whitespace for matching. */
-const inheritanceLookupKey = (label) =>
-  String(label)
-    .toLowerCase()
-    .replace(/[-_]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
 /**
- * Map of accepted spellings to their canonical inheritance key. Built from the
- * documented labels so a configuration change cannot leave this list stale.
- */
-const INHERITANCE_ALIASES = new Map(
-  INHERITANCE_LABELS.map((label) => [inheritanceLookupKey(label), label]),
-);
-// Obvious spellings of the canonical "Denovo" key.
-for (const alias of ['de novo', 'denovo']) {
-  INHERITANCE_ALIASES.set(inheritanceLookupKey(alias), 'Denovo');
-}
-
-/**
- * Resolve user-supplied inheritance text to a canonical key.
+ * Resolve the inheritance column of one line; an empty column means Unknown.
  *
- * @param {string} text - Raw inheritance text from the input line.
+ * @param {string} [text] - Raw inheritance text from the input line.
  * @returns {{ inheritance: string|null, error: string }} Canonical key, or an
- *   actionable error naming every accepted label when the text is unrecognised.
+ *   actionable error naming every scorable label when the text is unrecognised.
  */
-function resolveInheritance(text) {
-  const raw = (text || '').trim();
-  if (!raw) return { inheritance: 'Unknown', error: '' };
-  const canonical = INHERITANCE_ALIASES.get(inheritanceLookupKey(raw));
-  if (!canonical) {
-    return {
-      inheritance: null,
-      error: `Unrecognised inheritance pattern "${raw}". Use one of: ${SCORABLE_INHERITANCE_LABELS.join(', ')} (case-insensitive; "de novo" is accepted for Denovo), or leave the column empty for Unknown.`,
-    };
-  }
-  return { inheritance: canonical, error: '' };
+function parseInheritance(text) {
+  if (!text?.trim()) return { inheritance: 'Unknown', error: '' };
+  const { inheritance, error } = resolveInheritance(
+    text,
+    SCORABLE_INHERITANCE_LABELS,
+  );
+  return {
+    inheritance,
+    error: error && `${error}, or leave the column empty for Unknown.`,
+  };
 }
 
 /** Human-readable label lists for the input instructions. */
@@ -560,7 +538,7 @@ function prefillTextArea(variants) {
  */
 function parseInputLine(line) {
   const parts = line.split('\t');
-  const { inheritance, error } = resolveInheritance(parts[1]);
+  const { inheritance, error } = parseInheritance(parts[1]);
   return {
     variant: parts[0]?.trim() || '',
     // Unrecognised text keeps its raw form so the table and export show what
@@ -617,9 +595,16 @@ function addTranscriptNotice(row, scoredAs) {
  * Copy one annotation result onto its row, or mark the row failed.
  * @param {BatchRow} row - The row being scored.
  * @param {Object} annotation - Annotation entry returned for the variant.
+ * @param {Object[]} [annotations] - All annotations of the response.
+ * @param {string} [submitted] - Variant as sent for analysis.
  * @returns {void}
  */
-function assignAnnotationToRow(row, annotation) {
+function assignAnnotationToRow(
+  row,
+  annotation,
+  annotations,
+  submitted = row.normalizedVariant,
+) {
   if (!annotation) {
     row.error = 'No annotation data found in response';
     row.status = 'failed';
@@ -648,6 +633,7 @@ function assignAnnotationToRow(row, annotation) {
     (tc) => tc?.given_ref && tc.used_ref && tc.given_ref !== tc.used_ref,
   );
   if (mismatch) addReferenceNotice(row, mismatch.given_ref, mismatch.used_ref);
+  addNotice(row, getAlleleNotice(annotations, submitted));
 }
 
 async function processVariants() {
@@ -802,7 +788,7 @@ async function processVariants() {
       }
 
       const annotation = responseData.annotationData?.[0];
-      assignAnnotationToRow(row, annotation);
+      assignAnnotationToRow(row, annotation, responseData.annotationData);
       addTranscriptNotice(
         row,
         variantResult.transcriptVersionFallback?.fallbackVariant,
@@ -896,7 +882,7 @@ async function processVariants() {
             let singleData = singleResult?.data;
             if (Array.isArray(singleData)) singleData = singleData[0];
             const anno = singleData?.annotationData?.[0] || singleData;
-            assignAnnotationToRow(row, anno);
+            assignAnnotationToRow(row, anno, singleData?.annotationData);
             addTranscriptNotice(
               row,
               singleResult.transcriptVersionFallback?.fallbackVariant,
@@ -975,7 +961,7 @@ async function processVariants() {
         }
 
         if (matchedAnno) {
-          assignAnnotationToRow(row, matchedAnno);
+          assignAnnotationToRow(row, matchedAnno, annotations);
         } else {
           row.error =
             'No matching annotation data returned for this variant in batch response';
@@ -1004,7 +990,12 @@ async function processVariants() {
           if (Array.isArray(fbData)) fbData = fbData[0];
           const fbAnno = fbData?.annotationData?.[0] || fbData;
           row.error = '';
-          assignAnnotationToRow(row, fbAnno);
+          assignAnnotationToRow(
+            row,
+            fbAnno,
+            fbData?.annotationData,
+            unversioned,
+          );
           addTranscriptNotice(row, unversioned);
         } catch {
           // Keep original error if fallback also fails

@@ -20,7 +20,7 @@ describe('coordinate cache', () => {
   it.each(['null', '[]', '12', '{bad json'])(
     'recovers from malformed persisted data %s',
     async (stored) => {
-      localStorage.setItem('nc_scorer_coordinate_lru_cache_v4', stored);
+      localStorage.setItem('nc_scorer_coordinate_lru_cache_v5', stored);
       const cache = await loadCache();
       cache.set('new', '1-100-A-G');
       expect(cache.getVcf('new')).toBe('1-100-A-G');
@@ -29,7 +29,7 @@ describe('coordinate cache', () => {
 
   it('ignores persisted entries with invalid coordinates, assembly, key, or gene shape', async () => {
     localStorage.setItem(
-      'nc_scorer_coordinate_lru_cache_v4',
+      'nc_scorer_coordinate_lru_cache_v5',
       JSON.stringify({
         'GRCH38:null': null,
         'GRCH38:coordinate': { vcf: {}, assembly: 'GRCH38', gene: null },

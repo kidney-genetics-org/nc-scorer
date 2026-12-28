@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   calculateNCS,
   calculateInheritanceScore,
+  resolveInheritance,
   safeParseScore,
 } from '@/utils/scoringUtils.js';
 
@@ -28,7 +29,27 @@ describe('scoring input boundaries', () => {
     );
   });
 
-  it('treats prototype property names as unknown inheritance patterns', () => {
-    expect(calculateInheritanceScore('constructor', 1)).toBe(0.1);
+  it.each(['constructor', 'X-linked', 'maternal', '', undefined])(
+    'refuses to score the unrecognised inheritance pattern %s',
+    (label) => {
+      expect(() => calculateInheritanceScore(label, 1)).toThrow(
+        'Unrecognised inheritance pattern',
+      );
+    },
+  );
+
+  it.each([
+    [' inherited_DOMINANT ', 'Inherited dominant'],
+    ['De novo', 'Denovo'],
+    ['compound heterozygous (Confirmed)', 'Compound heterozygous (confirmed)'],
+    // Split into two patterns with different scores, so no single successor.
+    ['X-linked', null],
+    ['Compound heterozygous', null],
+    ['constructor', null],
+    ['__proto__', null],
+  ])('resolves the inheritance label %s to %s', (text, expected) => {
+    const { inheritance, error } = resolveInheritance(text);
+    expect(inheritance).toBe(expected);
+    expect(Boolean(error)).toBe(expected === null);
   });
 });
