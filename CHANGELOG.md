@@ -1,3 +1,10 @@
+## [3.9.3](https://github.com/kidney-genetics-org/nc-scorer/compare/v3.9.2...v3.9.3) (2026-12-28)
+
+### Bug Fixes
+
+* stop reporting shifted indels as reference mismatches ([#149](https://github.com/kidney-genetics-org/nc-scorer/issues/149)) ([2d2f8ee](https://github.com/kidney-genetics-org/nc-scorer/commit/2d2f8eef650e9c19d90278e644d9ef54a30a4cea))
+* **variant:** stop reporting shifted indels as reference mismatches ([1486e34](https://github.com/kidney-genetics-org/nc-scorer/commit/1486e3421ece0251018d39c423e05453abfc818a))
+
 ## [3.9.2](https://github.com/kidney-genetics-org/nc-scorer/compare/v3.9.1...v3.9.2) (2026-12-28)
 
 ### Bug Fixes
