@@ -114,7 +114,15 @@ export const useSettingsStore = defineStore('settings', () => {
     initialState.disclaimerAcknowledgedAt || null,
   );
   const tourStatus = ref(initialState.tourStatus || 'new'); // 'new', 'skipped', 'completed'
-  const logLevel = ref(initialState.logLevel || 'DEBUG'); // 'DEBUG', 'INFO', 'WARN', 'ERROR'
+  // Earlier versions persisted DEBUG for everyone as the default, so without the
+  // marker below a saved DEBUG is not a choice and is reset once.
+  const savedLogLevel =
+    initialState.logLevel === 'DEBUG' && !initialState.isLogLevelMigrated
+      ? null
+      : initialState.logLevel;
+  const logLevel = ref(
+    savedLogLevel || (import.meta.env.PROD ? 'INFO' : 'DEBUG'),
+  ); // 'DEBUG', 'INFO', 'WARN', 'ERROR'
   const isPreprintBannerDismissed = ref(
     initialState.isPreprintBannerDismissed ?? false,
   );
@@ -182,6 +190,7 @@ export const useSettingsStore = defineStore('settings', () => {
       disclaimerAcknowledgedAt: disclaimerAcknowledgedAt.value,
       tourStatus: tourStatus.value,
       logLevel: logLevel.value,
+      isLogLevelMigrated: true,
       isPreprintBannerDismissed: isPreprintBannerDismissed.value,
     }),
     (stateToPersist) => {
