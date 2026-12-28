@@ -31,6 +31,20 @@ vi.mock('@/router', async () => {
             ),
           ),
       },
+      {
+        // Vite reports the failed import before the router sees it.
+        path: '/stale-preload',
+        component: () => {
+          const event = new window.Event('vite:preloadError', {
+            cancelable: true,
+          });
+          event.payload = new Error(
+            'Failed to fetch dynamically imported module: /assets/Batch.OLD.js',
+          );
+          window.dispatchEvent(event);
+          return Promise.reject(event.payload);
+        },
+      },
     ],
   });
   router.isReady = () => bootstrap.readiness;
@@ -260,6 +274,32 @@ describe('stale chunk recovery', { timeout: 20000 }, () => {
     expect(window.sessionStorage.getItem('nc-scorer:chunk-reload')).toBe(
       '/stale-chunk',
     );
+  });
+
+  it('reloads onto the clicked route when Vite reports the failure first', async () => {
+    const router = await bootApplication();
+    const assign = vi
+      .spyOn(window.location, 'assign')
+      .mockImplementation(() => {});
+
+    await router.push('/stale-preload?tab=2').catch(() => {});
+    await flushPromises();
+
+    expect(assign.mock.calls).toEqual([['/stale-preload?tab=2']]);
+  });
+
+  it('does not reload again when Vite reports the same route after a reload', async () => {
+    const router = await bootApplication();
+    window.sessionStorage.setItem('nc-scorer:chunk-reload', '/stale-preload');
+    const assign = vi
+      .spyOn(window.location, 'assign')
+      .mockImplementation(() => {});
+
+    await router.push('/stale-preload').catch(() => {});
+    await flushPromises();
+
+    expect(assign).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="alert"]')).not.toBeNull();
   });
 
   it('shows a notification instead of looping when the reload did not help', async () => {
