@@ -1,3 +1,11 @@
+## [3.9.1](https://github.com/kidney-genetics-org/nc-scorer/compare/v3.9.0...v3.9.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **deps:** update variant-linker to 4.0.1 ([929b12c](https://github.com/kidney-genetics-org/nc-scorer/commit/929b12c87c384904ab8067622531c7b2fb275d6e))
+* **deps:** update variant-linker to 4.0.1 ([#146](https://github.com/kidney-genetics-org/nc-scorer/issues/146)) ([710bed5](https://github.com/kidney-genetics-org/nc-scorer/commit/710bed56520d692e471aae22323ebefba978a55a))
+
 # [3.9.0](https://github.com/kidney-genetics-org/nc-scorer/compare/v3.8.1...v3.9.0) (2026-12-28)
 
 
