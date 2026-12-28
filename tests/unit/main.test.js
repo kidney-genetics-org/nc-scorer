@@ -379,26 +379,25 @@ describe('stale chunk recovery', { timeout: 20000 }, () => {
   });
 
   it('stays silent when a background prefetch fails', async () => {
-    const assign = vi
-      .spyOn(window.location, 'assign')
-      .mockImplementation(() => {});
     const listen = vi.spyOn(window, 'addEventListener');
-    let prefetched = false;
+    const event = new window.Event('vite:preloadError', { cancelable: true });
+    event.payload = new Error('Unable to preload CSS for /assets/batch.OLD.js');
+    let handle;
     bootstrap.prefetch = async () => {
-      prefetched = true;
-      const event = new window.Event('vite:preloadError', { cancelable: true });
-      event.payload = new Error(
-        'Failed to fetch dynamically imported module: /assets/Batch.OLD.js',
-      );
       // Call this instance's handler: instances of earlier tests still listen.
-      listen.mock.calls.findLast(([type]) => type === event.type)[1](event);
+      [, handle] = listen.mock.calls.findLast(([type]) => type === event.type);
+      handle(event);
       throw event.payload;
     };
     await import('@/main.js');
     bootstrap.resolveReady();
-    await vi.waitFor(() => expect(prefetched).toBe(true));
+    await vi.waitFor(() => expect(handle).toBeTypeOf('function'));
     await flushPromises();
-    expect(assign).not.toHaveBeenCalled();
     expect(document.querySelector('[role="alert"]')).toBeNull();
+
+    // The same failure after the prefetch is reported.
+    handle(event);
+    await flushPromises();
+    expect(document.querySelector('[role="alert"]')).not.toBeNull();
   });
 });
