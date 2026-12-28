@@ -515,6 +515,7 @@ import { getPrioritizedGeneSymbol } from '@/utils/geneSymbolUtils.js';
 import {
   prioritizeTranscript,
   formatTranscriptOptions,
+  findRefMismatch,
   getAlleleNotice,
 } from '@/utils/transcriptUtils.js';
 import { scoreInterpretationConfig } from '@/config/scoreInterpretationConfig.js';
@@ -798,23 +799,6 @@ export default {
       );
     });
 
-    /**
-     * Report a reference-allele discrepancy when the annotation exposes one.
-     * VEP returns `given_ref` (the submitted reference) and `used_ref` (the
-     * reference it annotated against) on each transcript consequence; the two
-     * differ only when the submitted allele was corrected.
-     *
-     * @param {Array} transcripts - Transcript consequences for one variant.
-     * @returns {{given: string, used: string}|null} The first discrepancy found.
-     */
-    const findRefMismatch = (transcripts) => {
-      for (const tc of transcripts || []) {
-        const given = tc?.given_ref;
-        const used = tc?.used_ref;
-        if (given && used && given !== used) return { given, used };
-      }
-      return null;
-    };
     const refMismatch = computed(
       () => findRefMismatch(transcriptOptions.value) ?? referenceCheck.value,
     );
