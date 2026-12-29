@@ -3,9 +3,24 @@
  * Focuses on reusable validation rules for the application
  */
 
+// VCF format (supporting multiple delimiter styles and optional chr prefix)
+const VCF_REGEX =
+  /^(chr)?(\d+|[XY]|MT?)([-:\s])(\d+)\3([ACGTN]+)\3([ACGTN]+)$/i;
+
+// Clinical coordinate syntax: chr1:12345 A>G, 1:12345 A>G, 1:12345:A>G, chrX:153296777:C>T
+// Accepts strict [ACGTN]+>[ACGTN]+ substitutions/MNVs and rejects anchorless indels.
+const CLINICAL_COORD_REGEX =
+  /^(?:chr)?(\d+|[XY]|MT?):(\d+)(?::|\s+)([ACGTN]+)>([ACGTN]+)$/i;
+
+// HGVS format (RefSeq or Ensembl transcripts/proteins, with optional parenthesized gene symbol)
+const HGVS_PREFIX_REGEX =
+  /^(?:[A-Z]+_\d+(?:\.\d+)?|ENS[TP]\d+(?:\.\d+)?)(?:\([A-Za-z0-9_-]+\))?(?::|\.)(?:c|g|p|m|n|r)\./i;
+const HGVS_REGEX =
+  /^(?:[A-Z]+_\d+(?:\.\d+)?|ENS[TP]\d+(?:\.\d+)?)(?:\([A-Za-z0-9_-]+\))?(?::|\.)(?:c|g|p|m|n|r)\.[^:]+$/i;
+
 /**
  * Normalize a variant input to the standard format for submission
- * Converts different VCF formats to hyphen-separated format
+ * Converts different VCF and clinical coordinate formats to hyphen-separated format
  * Strips whitespace from transcript (HGVS) inputs
  * @param {string} value - The variant string to normalize
  * @returns {string} - The normalized variant string
@@ -14,11 +29,10 @@ export const normalizeVariant = (value) => {
   if (!value) return value;
 
   // Clean up any leading/trailing whitespace
-  let normalized = value.trim();
+  const normalized = value.trim();
 
   // Check if it's a VCF format (supporting multiple delimiter styles and optional chr prefix)
-  const vcfRegex = /^(chr)?(\d+|[XYM])([-:\s])(\d+)\3([ACGT]+)\3([ACGT]+)$/i;
-  const vcfMatch = normalized.match(vcfRegex);
+  const vcfMatch = normalized.match(VCF_REGEX);
 
   if (vcfMatch) {
     // Extract components and standardize to hyphen format
@@ -32,9 +46,20 @@ export const normalizeVariant = (value) => {
     return `${chrom}-${pos}-${ref}-${alt}`;
   }
 
+  // Check if it's a clinical coordinate format (e.g., chr1:12345 A>G, 1:12345:A>G)
+  const clinicalCoordMatch = normalized.match(CLINICAL_COORD_REGEX);
+
+  if (clinicalCoordMatch) {
+    const chrom = clinicalCoordMatch[1].toUpperCase();
+    const pos = clinicalCoordMatch[2];
+    const ref = clinicalCoordMatch[3].toUpperCase();
+    const alt = clinicalCoordMatch[4].toUpperCase();
+
+    return `${chrom}-${pos}-${ref}-${alt}`;
+  }
+
   // If it's a transcript-based format (HGVS), just remove all whitespace
-  const hgvsRegex = /^([A-Z]+_\d+(\.\d+)?|ENST\d+(\.\d+)?)(:|\.)([cgnmpr])\./i;
-  if (hgvsRegex.test(normalized)) {
+  if (HGVS_PREFIX_REGEX.test(normalized)) {
     // Remove all whitespace from HGVS notation
     return normalized.replace(/\s+/g, '');
   }
@@ -44,26 +69,21 @@ export const normalizeVariant = (value) => {
 };
 
 /**
- * Validate a variant input in VCF or HGVS format
+ * Validate a variant input in VCF, clinical coordinate, or HGVS format
  * Supports multiple VCF formats: "1-55051215-G-GA", "1:55051215:G:GA", "1 55051215 G GA", "chr1-55051215-G-GA"
+ * Supports clinical coordinates: "chr1:12345 A>G", "1:12345:A>G"
+ * Supports HGVS with optional parenthesized gene symbol: "NM_001009944.3(PKD1):c.11935C>T"
  * @param {string} value - The variant string to validate
  * @returns {boolean|string} - True if valid, error message string if invalid
  */
 export const validateVariant = (value) => {
   if (!value) return 'Variant is required';
 
-  // VCF format validation (Supporting multiple delimiter styles and optional chr prefix)
-  // Format: [chr]1[-: ]55051215[-: ][ACGT][-: ][ACGT]+
-  const vcfRegex = /^(chr)?(\d+|[XYM])([-:\s])(\d+)\3([ACGT]+)\3([ACGT]+)$/i;
-
-  // HGVS format validation (basic structure check)
-  // Format: NM_\d+\.\d+:c\.\d+[ACGT]>[ACGT] or similar transcript-based patterns.
-  // Ensembl transcripts may carry a version (ENST00000262304.9): variant-linker
-  // resolves that form and the app exports it.
-  const hgvsRegex =
-    /^([A-Z]+_\d+(\.\d+)?|ENST\d+(\.\d+)?)(:|\.)(c|g|p|m|n|r)\.[^:]+$/i;
-
-  if (vcfRegex.test(value) || hgvsRegex.test(value)) {
+  if (
+    VCF_REGEX.test(value) ||
+    CLINICAL_COORD_REGEX.test(value) ||
+    HGVS_REGEX.test(value)
+  ) {
     return true;
   }
 

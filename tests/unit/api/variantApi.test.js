@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPinia, setActivePinia } from 'pinia';
 import axios from 'axios';
-import variantLinker from 'variant-linker';
+import { analyzeVariant } from 'variant-linker';
 import { queryVariant } from '@/api/variantApi.js';
 import { coordinateCache } from '@/services/coordinateCache.js';
 import { useApiCache } from '@/composables/useApiCache.js';
@@ -9,10 +9,8 @@ import { useSettingsStore } from '@/stores/settingsStore.js';
 import { useNotifications } from '@/composables/useNotifications.js';
 
 vi.mock('variant-linker', () => ({
-  default: {
-    analyzeVariant: vi.fn(),
-    scoring: { parseScoringConfig: () => ({}) },
-  },
+  analyzeVariant: vi.fn(),
+  scoring: { parseScoringConfig: () => ({}) },
 }));
 vi.mock('axios', () => ({ default: { get: vi.fn() } }));
 vi.mock('@/composables/useNotifications', () => ({
@@ -27,8 +25,8 @@ beforeEach(() => {
     notifyRetry: vi.fn(),
     notifySuccess: vi.fn(),
   });
-  variantLinker.analyzeVariant.mockReset();
-  variantLinker.analyzeVariant.mockResolvedValue([
+  analyzeVariant.mockReset();
+  analyzeVariant.mockResolvedValue([
     { annotationData: [{ variantKey: '1-100-A-G' }] },
   ]);
 });
@@ -44,11 +42,12 @@ describe('queryVariant', () => {
     const apiCache = useApiCache();
     coordinateCache.set('NM_TEST:c.1A>G', '1-100-A-G', null, 'GRCh37');
     await queryVariant('NM_TEST:c.1A>G', { apiCache, assembly: ' grch37 ' });
-    expect(variantLinker.analyzeVariant).toHaveBeenCalledWith(
+    expect(analyzeVariant).toHaveBeenCalledWith(
       expect.objectContaining({
         variant: '1-100-A-G',
-        vepOptions: expect.objectContaining({
-          __ncEnsemblBaseUrl: '/ensembl_grch37',
+        requestOptions: expect.objectContaining({
+          baseUrl: '/ensembl_grch37',
+          assembly: 'GRCh37',
         }),
       }),
     );
@@ -57,7 +56,7 @@ describe('queryVariant', () => {
       assembly: 'GRCh37',
     });
     expect(cached.source.fromCache).toBe(true);
-    expect(variantLinker.analyzeVariant).toHaveBeenCalledTimes(1);
+    expect(analyzeVariant).toHaveBeenCalledTimes(1);
   });
 
   it.each(['GRCh36', '', null, 37, ['GRCh37']])(
@@ -68,7 +67,7 @@ describe('queryVariant', () => {
         queryVariant('1-100-A-G', { assembly, apiCache }),
       ).rejects.toThrow('Unsupported genome assembly');
       expect(apiCache.getCachedItem).not.toHaveBeenCalled();
-      expect(variantLinker.analyzeVariant).not.toHaveBeenCalled();
+      expect(analyzeVariant).not.toHaveBeenCalled();
     },
   );
 
@@ -78,23 +77,21 @@ describe('queryVariant', () => {
     const second = await queryVariant('1-100-A-G', { apiCache });
     expect(second.source.fromCache).toBe(true);
     expect(second.data).toEqual(first.data);
-    expect(variantLinker.analyzeVariant).toHaveBeenCalledTimes(1);
+    expect(analyzeVariant).toHaveBeenCalledTimes(1);
     await queryVariant('1-100-A-G', { apiCache, filter: '{"impact":"HIGH"}' });
-    expect(variantLinker.analyzeVariant).toHaveBeenCalledTimes(2);
+    expect(analyzeVariant).toHaveBeenCalledTimes(2);
   });
 
   it('passes batch and output options without writing single-variant caches', async () => {
     const apiCache = useApiCache();
-    variantLinker.analyzeVariant.mockResolvedValueOnce(
-      'variant,score\n1-100-A-G,0.5',
-    );
+    analyzeVariant.mockResolvedValueOnce('variant,score\n1-100-A-G,0.5');
     const result = await queryVariant(['1-100-A-G', '2-200-C-T'], {
       apiCache,
       output: 'CSV',
       filter: 'test',
     });
     expect(result.data).toBe('variant,score\n1-100-A-G,0.5');
-    expect(variantLinker.analyzeVariant).toHaveBeenCalledWith(
+    expect(analyzeVariant).toHaveBeenCalledWith(
       expect.objectContaining({
         variants: ['1-100-A-G', '2-200-C-T'],
         output: 'CSV',
@@ -115,16 +112,21 @@ describe('queryVariant', () => {
         assembly === 'GRCh37'
           ? 'https://grch37.rest.ensembl.org'
           : 'https://rest.ensembl.org';
-      expect(
-        variantLinker.analyzeVariant.mock.calls[0][0].vepOptions
-          .__ncEnsemblBaseUrl,
-      ).toBe(expected);
+      const params = analyzeVariant.mock.calls[0][0];
+      expect(params.requestOptions).toEqual(
+        expect.objectContaining({
+          baseUrl: expected,
+          assembly,
+        }),
+      );
+      expect(params.recoderOptions).not.toHaveProperty('__ncEnsemblBaseUrl');
+      expect(params.vepOptions).not.toHaveProperty('__ncEnsemblBaseUrl');
     },
   );
 
   it('attaches the original HGVS notation to an accelerated object result', async () => {
     coordinateCache.set('NM_TEST:c.1A>G', '1-100-A-G', 'TEST');
-    variantLinker.analyzeVariant.mockResolvedValueOnce({
+    analyzeVariant.mockResolvedValueOnce({
       annotationData: [{ variantKey: '1-100-A-G', gene_symbol: ['TEST'] }],
     });
     const result = await queryVariant('NM_TEST:c.1A>G');
@@ -141,7 +143,7 @@ describe('queryVariant', () => {
     await queryVariant('NM_TEST:c.1A>G', { apiCache });
     await queryVariant('NM_TEST:c.1A>G', { apiCache });
     expect(axios.get).toHaveBeenCalledTimes(1);
-    expect(variantLinker.analyzeVariant).toHaveBeenCalledTimes(1);
+    expect(analyzeVariant).toHaveBeenCalledTimes(1);
     expect(
       apiCache.getCachedItem(apiCache.generateCacheKey('gene', 'TEST')).data
         .symbol,
@@ -165,7 +167,7 @@ describe('queryVariant', () => {
       const error = Object.assign(new Error('Service unavailable'), {
         response: { status: 503 },
       });
-      variantLinker.analyzeVariant
+      analyzeVariant
         .mockRejectedValueOnce(error)
         .mockResolvedValueOnce({ annotationData: [] });
       const onRetry = vi.fn();
@@ -177,7 +179,7 @@ describe('queryVariant', () => {
         }),
         vi.runAllTimersAsync(),
       ]);
-      expect(variantLinker.analyzeVariant).toHaveBeenCalledTimes(2);
+      expect(analyzeVariant).toHaveBeenCalledTimes(2);
       if (callbacks) {
         expect(onRetry).toHaveBeenCalledWith(error, 1);
         expect(onSuccess).toHaveBeenCalledWith(1);
@@ -191,37 +193,49 @@ describe('queryVariant', () => {
     useNotifications.mockImplementationOnce(() => {
       throw new Error('No store');
     });
-    variantLinker.analyzeVariant
+    analyzeVariant
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
       .mockResolvedValueOnce([]);
     await Promise.all([
       expect(queryVariant(['1-100-A-G'])).resolves.toMatchObject({ data: [] }),
       vi.runAllTimersAsync(),
     ]);
-    expect(variantLinker.analyzeVariant).toHaveBeenCalledTimes(2);
+    expect(analyzeVariant).toHaveBeenCalledTimes(2);
   });
   it('updates the caller retry state when an analysis request fails', async () => {
     const error = Object.assign(new Error('Invalid variant'), {
       response: { status: 400 },
     });
-    variantLinker.analyzeVariant.mockRejectedValueOnce(error);
+    analyzeVariant.mockRejectedValueOnce(error);
     const retryState = { attempts: 0, lastError: null };
     await expect(queryVariant('1-100-A-G', { retryState })).rejects.toBe(error);
     expect(retryState.attempts).toBe(1);
     expect(retryState.lastError).toBe(error);
   });
-  it('passes the selected assembly URL to both recoder and annotation requests', async () => {
+  it('passes the selected assembly and baseUrl via requestOptions without legacy __ncEnsemblBaseUrl', async () => {
     await Promise.all([
       queryVariant('1-100-A-G', { assembly: 'GRCh37' }),
       queryVariant('1-100-A-G', { assembly: 'GRCh38' }),
     ]);
-    const [legacy, current] = variantLinker.analyzeVariant.mock.calls.map(
+    const [legacy, current] = analyzeVariant.mock.calls.map(
       ([params]) => params,
     );
-    expect(legacy.recoderOptions.__ncEnsemblBaseUrl).toBe('/ensembl_grch37');
-    expect(legacy.vepOptions.__ncEnsemblBaseUrl).toBe('/ensembl_grch37');
-    expect(current.recoderOptions.__ncEnsemblBaseUrl).toBe('/ensembl');
-    expect(current.vepOptions.__ncEnsemblBaseUrl).toBe('/ensembl');
+    expect(legacy.requestOptions).toEqual(
+      expect.objectContaining({
+        baseUrl: '/ensembl_grch37',
+        assembly: 'GRCh37',
+      }),
+    );
+    expect(current.requestOptions).toEqual(
+      expect.objectContaining({
+        baseUrl: '/ensembl',
+        assembly: 'GRCh38',
+      }),
+    );
+    for (const call of [legacy, current]) {
+      expect(call.recoderOptions).not.toHaveProperty('__ncEnsemblBaseUrl');
+      expect(call.vepOptions).not.toHaveProperty('__ncEnsemblBaseUrl');
+    }
   });
 
   it.each(['request', 'preference'])(
@@ -234,9 +248,7 @@ describe('queryVariant', () => {
         apiCache,
         skipCache: bypass === 'request',
       });
-      expect(variantLinker.analyzeVariant.mock.calls[0][0].variant).toBe(
-        'NM_TEST:c.1A>G',
-      );
+      expect(analyzeVariant.mock.calls[0][0].variant).toBe('NM_TEST:c.1A>G');
       expect(coordinateCache.getVcf('1-100-A-G')).toBeNull();
     },
   );
@@ -245,15 +257,13 @@ describe('queryVariant', () => {
     const apiCache = useApiCache();
     coordinateCache.set('NM_TEST:c.1A>G', '1-100-A-G');
     await queryVariant('NM_TEST:c.1A>G', { apiCache });
-    variantLinker.analyzeVariant.mockResolvedValueOnce([
-      { originalInput: '1-100-A-G' },
-    ]);
+    analyzeVariant.mockResolvedValueOnce([{ originalInput: '1-100-A-G' }]);
     const result = await queryVariant('1-100-A-G', { apiCache });
     expect(result.data[0].originalInput).toBe('1-100-A-G');
   });
 
   it('does not collapse multiple resolved variants into one cached coordinate', async () => {
-    variantLinker.analyzeVariant.mockResolvedValueOnce([
+    analyzeVariant.mockResolvedValueOnce([
       { annotationData: [{ variantKey: '1-100-A-G' }] },
       { annotationData: [{ variantKey: '2-200-A-G' }] },
     ]);
@@ -262,7 +272,7 @@ describe('queryVariant', () => {
   });
 
   it('persists the prioritized gene symbol, not the first of all transcripts', async () => {
-    variantLinker.analyzeVariant.mockResolvedValueOnce([
+    analyzeVariant.mockResolvedValueOnce([
       {
         annotationData: [
           {
@@ -295,7 +305,7 @@ describe('queryVariant', () => {
     const error = Object.assign(new Error('Service unavailable'), {
       response: { status: 503, headers: {} },
     });
-    variantLinker.analyzeVariant.mockRejectedValue(error);
+    analyzeVariant.mockRejectedValue(error);
     await Promise.all([
       expect(queryVariant('1-100-A-G')).rejects.toBe(error),
       vi.runAllTimersAsync(),
@@ -305,10 +315,8 @@ describe('queryVariant', () => {
     // Two is deliberate: Ensembl returning 503 twice in a row under load is
     // ordinary, so a single retry failed requests that used to succeed. The
     // old nested layers made 20 requests over 67.6 s for the same failure.
-    expect(variantLinker.analyzeVariant).toHaveBeenCalledTimes(3);
-    expect(
-      variantLinker.analyzeVariant.mock.calls[0][0].requestOptions.maxRetries,
-    ).toBe(0);
+    expect(analyzeVariant).toHaveBeenCalledTimes(3);
+    expect(analyzeVariant.mock.calls[0][0].requestOptions.maxRetries).toBe(0);
     expect(notifyRetry).toHaveBeenCalledWith(
       '1-100-A-G',
       1,
@@ -322,14 +330,14 @@ describe('queryVariant', () => {
     const error = Object.assign(new Error('Too many requests'), {
       response: { status: 429, headers: { 'retry-after': '2' } },
     });
-    variantLinker.analyzeVariant
+    analyzeVariant
       .mockRejectedValueOnce(error)
       .mockResolvedValueOnce({ annotationData: [] });
     const pending = queryVariant('1-100-A-G');
     await vi.advanceTimersByTimeAsync(500);
-    expect(variantLinker.analyzeVariant).toHaveBeenCalledTimes(1);
+    expect(analyzeVariant).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1500);
-    expect(variantLinker.analyzeVariant).toHaveBeenCalledTimes(2);
+    expect(analyzeVariant).toHaveBeenCalledTimes(2);
     await expect(pending).resolves.toMatchObject({
       data: { annotationData: [] },
     });
@@ -341,18 +349,18 @@ describe('queryVariant', () => {
     const error = Object.assign(new Error('Service unavailable'), {
       response: { status: 503, headers: {} },
     });
-    variantLinker.analyzeVariant.mockRejectedValue(error);
+    analyzeVariant.mockRejectedValue(error);
     const pending = queryVariant('1-100-A-G', { signal: controller.signal });
     await vi.advanceTimersByTimeAsync(1);
     controller.abort();
     await expect(pending).rejects.toBe(error);
-    expect(variantLinker.analyzeVariant).toHaveBeenCalledTimes(1);
+    expect(analyzeVariant).toHaveBeenCalledTimes(1);
   });
 
   it('forwards AbortSignal in requestOptions to analyzeVariant', async () => {
     const controller = new AbortController();
     await queryVariant('1-100-A-G', { signal: controller.signal });
-    expect(variantLinker.analyzeVariant).toHaveBeenCalledWith(
+    expect(analyzeVariant).toHaveBeenCalledWith(
       expect.objectContaining({
         requestOptions: expect.objectContaining({
           signal: controller.signal,
@@ -370,13 +378,13 @@ describe('queryVariant', () => {
   ])('does not cache a response with %s', async (_name, annotationData) => {
     const apiCache = useApiCache();
     const response = { variantKey: '1-100-A-G', annotationData };
-    variantLinker.analyzeVariant.mockResolvedValueOnce(response);
+    analyzeVariant.mockResolvedValueOnce(response);
     const first = await queryVariant('NM_TEST:c.1A>G', { apiCache });
     expect(first.data).toEqual(response);
     expect(coordinateCache.getVcf('NM_TEST:c.1A>G')).toBeNull();
     const second = await queryVariant('NM_TEST:c.1A>G', { apiCache });
     expect(second.source.fromCache).toBe(false);
-    expect(variantLinker.analyzeVariant).toHaveBeenCalledTimes(2);
+    expect(analyzeVariant).toHaveBeenCalledTimes(2);
   });
 
   it('reports a transcript version fallback on fresh and cached results', async () => {
@@ -386,7 +394,7 @@ describe('queryVariant', () => {
       fallbackVariant: 'NM_TEST:c.1A>G',
       reason: 'Transcript version caused Variant Recoder failure',
     };
-    variantLinker.analyzeVariant.mockResolvedValueOnce({
+    analyzeVariant.mockResolvedValueOnce({
       meta: { transcriptVersionFallback: fallback },
       annotationData: [{ variantKey: '1-100-A-G' }],
     });

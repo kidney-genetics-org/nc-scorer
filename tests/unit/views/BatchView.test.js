@@ -1049,4 +1049,79 @@ describe('batch recovery behaviour', () => {
     expect(downloadFile.mock.calls[0][0]).toContain('NM_001009944:c.11935C>T');
     wrapper.unmount();
   });
+
+  it.each([
+    ['ENST00000366667.8:c.100A>G', 'ENST00000366667:c.100A>G'],
+    ['ENSP00000355627.4:p.Arg100Trp', 'ENSP00000355627:p.Arg100Trp'],
+    ['NM_001009944.3(PKD1):c.11935C>T', 'NM_001009944(PKD1):c.11935C>T'],
+  ])(
+    'retries versioned transcript %s without version as %s',
+    async (versioned, expectedUnversioned) => {
+      queryVariant.mockResolvedValueOnce({
+        data: {
+          annotationData: [
+            {
+              input: versioned,
+              variantKey: versioned,
+              error: `No valid VCF string found in Variant Recoder response for variant "${versioned}"`,
+            },
+            {
+              input: '12-88101183-T-C',
+              variantKey: '12-88101183-T-C',
+              nephro_variant_score: 0.5,
+              transcript_consequences: [{ gene_symbol: 'CEP290' }],
+            },
+          ],
+        },
+      });
+      queryVariant.mockResolvedValueOnce(annotation(0.6));
+      const wrapper = mountBatch();
+      wrapper.vm.variantsInput = `${versioned}\n12-88101183-T-C`;
+      await wrapper.vm.processVariants();
+      expect(queryVariant).toHaveBeenCalledWith(
+        expectedUnversioned,
+        expect.any(Object),
+      );
+      expect(wrapper.vm.batchResults[0].error).toBe('');
+      expect(wrapper.vm.batchResults[0].notice).toContain(expectedUnversioned);
+      wrapper.unmount();
+    },
+  );
+
+  it.each([
+    'NC_000016.10:g.2090952G>A',
+    'NG_008617.1:g.5000C>T',
+    'NT_010393.16:g.100A>G',
+    'NW_003315950.1:g.100A>G',
+  ])(
+    'never strips the assembly version from genomic accession %s during fallback',
+    async (genomicAccession) => {
+      queryVariant.mockResolvedValueOnce({
+        data: {
+          annotationData: [
+            {
+              input: genomicAccession,
+              variantKey: genomicAccession,
+              error: `No valid VCF string found in Variant Recoder response for variant "${genomicAccession}"`,
+            },
+            {
+              input: '12-88101183-T-C',
+              variantKey: '12-88101183-T-C',
+              nephro_variant_score: 0.5,
+              transcript_consequences: [{ gene_symbol: 'CEP290' }],
+            },
+          ],
+        },
+      });
+      const wrapper = mountBatch();
+      wrapper.vm.variantsInput = `${genomicAccession}\n12-88101183-T-C`;
+      await wrapper.vm.processVariants();
+      expect(queryVariant).toHaveBeenCalledTimes(1);
+      expect(wrapper.vm.batchResults[0].status).toBe('failed');
+      expect(wrapper.vm.batchResults[0].error).toContain(
+        'No valid VCF string found',
+      );
+      wrapper.unmount();
+    },
+  );
 });

@@ -363,9 +363,15 @@ import {
   requiresSecondVariant,
 } from '@/config/inheritanceConfig.js';
 
-const hasTranscriptVersion = (variant) => /^[A-Z]{2}_\d+\.\d+:/i.test(variant);
+// Strict transcript/protein version allowlist matching variant-linker@4.3.0:
+// never strip versions from genomic accessions (NC_, NG_, NT_, NW_) whose
+// version encodes the reference assembly.
+const TRANSCRIPT_VERSION_REGEX =
+  /^((?:NM|NR|NP|XM|XR)_\d+|ENS[TP]\d+)\.\d+((?:\([A-Za-z0-9_-]+\))?:)/i;
+const hasTranscriptVersion = (variant) =>
+  TRANSCRIPT_VERSION_REGEX.test(variant);
 const stripTranscriptVersion = (variant) =>
-  variant.replace(/(\.[0-9]+)(:)/, '$2');
+  variant.replace(TRANSCRIPT_VERSION_REGEX, '$1$2');
 
 /**
  * Labels batch scoring can actually score. Compound heterozygous patterns are

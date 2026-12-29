@@ -6,5 +6,4 @@ declare module '*.vue' {
   export default component;
 }
 
-declare module 'variant-linker';
 declare module 'write-excel-file/browser';

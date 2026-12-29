@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import scoring from 'variant-linker/src/scoring.js';
+import { scoring } from 'variant-linker';
 import formulaConfig from '@/config/scoring/nephro_variant_score/formula_config.json';
 import variableConfig from '@/config/scoring/nephro_variant_score/variable_assignment_config.json';
 

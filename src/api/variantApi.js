@@ -14,12 +14,21 @@ import {
 import variableAssignmentConfig from '@/config/scoring/nephro_variant_score/variable_assignment_config.json';
 import formulaConfig from '@/config/scoring/nephro_variant_score/formula_config.json';
 
-let variantLinkerModule;
+/** @type {Promise<typeof import('variant-linker')> | null} */
+let variantLinkerModule = null;
 
-/** Read variant-linker's transcript version fallback notice, or null. */
+/**
+ * Read variant-linker's transcript version fallback notice, or null.
+ * @param {any} result
+ * @returns {import('variant-linker').TranscriptFallback | null}
+ */
 function getTranscriptVersionFallback(result) {
   const item = Array.isArray(result) ? result[0] : result;
-  return item?.meta?.transcriptVersionFallback ?? null;
+  return (
+    item?.meta?.transcriptVersionFallback ??
+    item?.transcriptVersionFallback ??
+    null
+  );
 }
 
 /**
@@ -29,8 +38,8 @@ function getTranscriptVersionFallback(result) {
  * @param {string|string[]} variantInput - The variant to analyze (in VCF or HGVS format).
  *                                        Can be a single string or an array of variants.
  * @param {Object} [options={}] - Optional parameters to control analysis.
- * @param {Object} [options.recoderOptions={ vcf_string: '1' }] - Options for Variant Recoder.
- * @param {Object} [options.vepOptions={ CADD: '1', hgvs: '1', merged: '1', mane: '1' }] - Options for VEP annotation.
+ * @param {Record<string, string | number | boolean>} [options.recoderOptions={ vcf_string: '1' }] - Options for Variant Recoder.
+ * @param {Record<string, string | number | boolean>} [options.vepOptions={ CADD: '1', hgvs: '1', merged: '1', mane: '1' }] - Options for VEP annotation.
  * @param {boolean} [options.skipCache=false] - If true, always bypasses client-side cache.
  * @param {number} [options.cacheTTL=1800000] - Cache time to live in ms (default 30min).
  * @param {string} [options.output='JSON'] - Desired output format ('JSON', 'CSV', 'TSV', 'VCF').
@@ -42,7 +51,7 @@ function getTranscriptVersionFallback(result) {
  * @param {((attempts: number) => void)|null} [options.onSuccess=null] - Called when the analysis succeeds after retries.
  * @param {import('@/types.js').RetryState} [options.retryState] - External state object to track retries.
  * @param {number} [options.maxRetries=2] - Retry budget owned by this module; variant-linker itself performs a single attempt.
- * @param {Object} [options.requestOptions] - Extra request options forwarded to variant-linker.
+ * @param {import('variant-linker').RequestOptions} [options.requestOptions] - Extra request options forwarded to variant-linker.
  * @returns {Promise<Object>} `{ data, source, transcriptVersionFallback }`. `data` is an object/array for JSON or a string
  *   for other formats. `transcriptVersionFallback` is `{ originalVariant, fallbackVariant, reason }` when the submitted
  *   transcript version was replaced, otherwise null.
@@ -85,14 +94,6 @@ export async function queryVariant(variantInput, options = {}) {
   }
 
   const baseUrl = getEnsemblBaseUrl(assembly);
-
-  // The Vite adapter consumes this internal option before serializing the query.
-  // Keep routing local to each analysis, including overlapping assembly requests.
-  const requestRecoderOptions = {
-    ...recoderOptions,
-    __ncEnsemblBaseUrl: baseUrl,
-  };
-  const requestVepOptions = { ...vepOptions, __ncEnsemblBaseUrl: baseUrl };
 
   // Determine if this is a batch request
   const isBatchRequest = Array.isArray(variantInput);
@@ -164,15 +165,18 @@ export async function queryVariant(variantInput, options = {}) {
     variantLinkerModule = null;
     throw error;
   });
-  const { default: variantLinker } = await variantLinkerModule;
-  if (typeof variantLinker.analyzeVariant !== 'function') {
+  const variantLinker = await variantLinkerModule;
+  const analyzeVariant =
+    variantLinker.analyzeVariant ?? variantLinker.default?.analyzeVariant;
+  const scoring = variantLinker.scoring ?? variantLinker.default?.scoring;
+  if (typeof analyzeVariant !== 'function') {
     throw new Error(
       'analyzeVariant is not a function. Check the variant-linker module exports.',
     );
   }
 
   // Parse the scoring configuration using the provided scoring config JSON files.
-  const scoringConfig = variantLinker.scoring.parseScoringConfig(
+  const scoringConfig = scoring.parseScoringConfig(
     variableAssignmentConfig,
     formulaConfig,
   );
@@ -181,6 +185,7 @@ export async function queryVariant(variantInput, options = {}) {
   // Nesting that inside retryWithBackoff multiplied a terminal failure into 20
   // requests over ~67s, so the engine performs a single attempt and this
   // module owns the one retry budget the user is told about.
+  /** @type {import('variant-linker').RequestOptions} */
   const combinedRequestOptions = {
     maxRetries: 0,
     ...options.requestOptions,
@@ -198,13 +203,14 @@ export async function queryVariant(variantInput, options = {}) {
   return retryWithBackoff(
     async () => {
       // Return the result of the variant analysis
+      /** @type {any} */
       let result;
       if (isBatchRequest) {
         // For batch requests, use the variants parameter
-        result = await variantLinker.analyzeVariant({
+        result = await analyzeVariant({
           variants: variantInput, // Pass the array of variants
-          recoderOptions: requestRecoderOptions,
-          vepOptions: requestVepOptions,
+          recoderOptions,
+          vepOptions,
           requestOptions: combinedRequestOptions,
           scoringConfig,
           cache: false,
@@ -213,10 +219,10 @@ export async function queryVariant(variantInput, options = {}) {
         });
       } else {
         // For single variant requests
-        result = await variantLinker.analyzeVariant({
+        result = await analyzeVariant({
           variant: queryInput,
-          recoderOptions: requestRecoderOptions,
-          vepOptions: requestVepOptions,
+          recoderOptions,
+          vepOptions,
           requestOptions: combinedRequestOptions,
           scoringConfig,
           cache: false,
