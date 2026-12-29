@@ -1124,4 +1124,36 @@ describe('batch recovery behaviour', () => {
       wrapper.unmount();
     },
   );
+
+  it('passes fields=vcf_string recoderOptions and postConcurrency=2 requestOptions on batch queries', async () => {
+    queryVariant.mockResolvedValueOnce({
+      data: {
+        annotationData: [
+          {
+            originalInput: 'NM_001009944.3:c.11935C>T',
+            variantKey: '16-2090952-G-A',
+            nephro_variant_score: 0.5,
+            transcript_consequences: [{ gene_symbol: 'PKD1' }],
+          },
+          {
+            input: '12-88101183-T-C',
+            variantKey: '12-88101183-T-C',
+            nephro_variant_score: 0.5,
+            transcript_consequences: [{ gene_symbol: 'CEP290' }],
+          },
+        ],
+      },
+    });
+    const wrapper = mountBatch();
+    wrapper.vm.variantsInput = 'NM_001009944.3:c.11935C>T\n12-88101183-T-C';
+    await wrapper.vm.processVariants();
+    expect(queryVariant).toHaveBeenCalledWith(
+      ['NM_001009944.3:c.11935C>T', '12-88101183-T-C'],
+      expect.objectContaining({
+        recoderOptions: { vcf_string: '1', fields: 'vcf_string' },
+        requestOptions: expect.objectContaining({ postConcurrency: 2 }),
+      }),
+    );
+    wrapper.unmount();
+  });
 });

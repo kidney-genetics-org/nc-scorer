@@ -39,6 +39,7 @@ function loadRequestContext(code) {
         return require('variant-linker/src/configHelper.js');
       if (name === '../../config/apiConfig.json')
         return require('variant-linker/config/apiConfig.json');
+      if (name === '../cache') return { createRunCacheManager: () => null };
       throw new Error(`Unexpected dependency: ${name}`);
     },
   };

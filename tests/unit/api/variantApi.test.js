@@ -414,4 +414,147 @@ describe('queryVariant', () => {
       expect(result.transcriptVersionFallback).toBeNull();
     }
   });
+
+  it('requests only vcf_string fields from Variant Recoder by default', async () => {
+    await queryVariant('NM_TEST:c.1A>G');
+    expect(analyzeVariant).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recoderOptions: { vcf_string: '1', fields: 'vcf_string' },
+      }),
+    );
+  });
+
+  it('accelerates batch requests via coordinateCache, preserves originalInput with duplicates, and warms new entries', async () => {
+    coordinateCache.set(
+      'NM_001009944.3:c.11935C>T',
+      '16-2090952-G-A',
+      'PKD1',
+      'GRCh38',
+    );
+    analyzeVariant.mockResolvedValueOnce({
+      annotationData: [
+        {
+          input: '16-2090952-G-A',
+          variantKey: '16-2090952-G-A',
+          nephro_variant_score: 0.7,
+          transcript_consequences: [
+            { gene_symbol: 'PKD1', mane: 'MANE_Select' },
+          ],
+        },
+        {
+          originalInput: 'NM_NEW:c.1A>G',
+          input: '1-100-A-G',
+          variantKey: '1-100-A-G',
+          nephro_variant_score: 0.4,
+          transcript_consequences: [
+            { gene_symbol: 'MIR999', impact: 'MODIFIER' },
+            { gene_symbol: 'PKD2', impact: 'MODERATE', mane: 'MANE_Select' },
+          ],
+        },
+      ],
+    });
+
+    const result = await queryVariant(
+      [
+        'NM_001009944.3:c.11935C>T',
+        'NM_001009944.3:c.11935C>T',
+        'NM_NEW:c.1A>G',
+      ],
+      { skipCache: true, assembly: 'GRCh38' },
+    );
+
+    expect(analyzeVariant).toHaveBeenCalledWith(
+      expect.objectContaining({
+        variants: ['16-2090952-G-A', '16-2090952-G-A', 'NM_NEW:c.1A>G'],
+      }),
+    );
+    expect(result.source.accelerated).toBe(true);
+    expect(result.data.annotationData[0]).toMatchObject({
+      originalInput: 'NM_001009944.3:c.11935C>T',
+      vcfString: '16-2090952-G-A',
+      variantKey: '16-2090952-G-A',
+    });
+    expect(coordinateCache.getVcf('NM_NEW:c.1A>G', 'GRCh38')).toBe('1-100-A-G');
+    expect(coordinateCache.getGeneSymbol('NM_NEW:c.1A>G', 'GRCh38')).toBe(
+      'PKD2',
+    );
+  });
+
+  it('preserves distinct originalInput mappings when multiple cached HGVS inputs share one VCF coordinate', async () => {
+    coordinateCache.set('NM_A:c.1A>G', '16-2090952-G-A', 'PKD1', 'GRCh38');
+    coordinateCache.set('NM_B:c.2A>G', '16-2090952-G-A', 'PKD1', 'GRCh38');
+    analyzeVariant.mockResolvedValueOnce({
+      annotationData: [
+        {
+          input: '16-2090952-G-A',
+          variantKey: '16-2090952-G-A',
+          nephro_variant_score: 0.7,
+        },
+      ],
+    });
+
+    const result = await queryVariant(['NM_A:c.1A>G', 'NM_B:c.2A>G'], {
+      skipCache: true,
+    });
+
+    const originals = result.data.annotationData.map((a) => a.originalInput);
+    expect(originals).toEqual(['NM_A:c.1A>G', 'NM_B:c.2A>G']);
+  });
+
+  it('respects cacheEnabled=false and skips multi-allelic warming on batch requests', async () => {
+    const apiCache = useApiCache();
+    useSettingsStore().setCacheEnabled(false);
+    coordinateCache.set('NM_CACHED:c.1A>G', '16-2090952-G-A', 'PKD1', 'GRCh38');
+    analyzeVariant.mockResolvedValueOnce({
+      annotationData: [
+        {
+          originalInput: 'NM_CACHED:c.1A>G',
+          variantKey: '16-2090952-G-A',
+        },
+        {
+          originalInput: 'NM_FRESH:c.2A>G',
+          variantKey: '12-88101183-T-C',
+        },
+      ],
+    });
+
+    const disabledRes = await queryVariant(
+      ['NM_CACHED:c.1A>G', 'NM_FRESH:c.2A>G'],
+      { apiCache, skipCache: true },
+    );
+    expect(analyzeVariant.mock.calls[0][0].variants).toEqual([
+      'NM_CACHED:c.1A>G',
+      'NM_FRESH:c.2A>G',
+    ]);
+    expect(disabledRes.source.accelerated).toBe(false);
+    expect(coordinateCache.getVcf('NM_FRESH:c.2A>G', 'GRCh38')).toBeNull();
+
+    // Re-enable cache and verify multi-allelic rsIDs are not collapsed into one coordinate
+    useSettingsStore().setCacheEnabled(true);
+    analyzeVariant.mockResolvedValueOnce({
+      annotationData: [
+        { originalInput: 'rs1042522', variantKey: '17-7676154-G-C' },
+        { originalInput: 'rs1042522', variantKey: '17-7676154-G-T' },
+      ],
+    });
+    await queryVariant(['rs1042522'], { apiCache, skipCache: true });
+    expect(coordinateCache.getVcf('rs1042522', 'GRCh38')).toBeNull();
+  });
+
+  it('forwards postConcurrency via requestOptions and enableVariantLinkerCache via cache option', async () => {
+    await queryVariant(['1-100-A-G', '2-200-C-T'], {
+      requestOptions: { postConcurrency: 2 },
+      enableVariantLinkerCache: true,
+    });
+    expect(analyzeVariant).toHaveBeenCalledWith(
+      expect.objectContaining({
+        cache: true,
+        requestOptions: expect.objectContaining({
+          postConcurrency: 2,
+          baseUrl: '/ensembl',
+          assembly: 'GRCh38',
+        }),
+      }),
+    );
+  });
 });

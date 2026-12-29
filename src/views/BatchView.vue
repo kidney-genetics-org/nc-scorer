@@ -860,6 +860,8 @@ async function processVariants() {
       variantResult = await queryVariant(batchVariants, {
         skipCache: true,
         assembly: selectedAssembly,
+        recoderOptions: { vcf_string: '1', fields: 'vcf_string' },
+        requestOptions: { postConcurrency: 2 },
         signal,
       });
     } catch (batchError) {
