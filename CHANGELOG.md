@@ -1,3 +1,9 @@
+# [3.11.0](https://github.com/kidney-genetics-org/nc-scorer/compare/v3.10.0...v3.11.0) (2026-12-29)
+
+### Features
+
+* upgrade to variant-linker 4.4.0 and optimize batch recoder/VEP ([fc2b787](https://github.com/kidney-genetics-org/nc-scorer/commit/fc2b787e1ee75272512a7229e0f537cbc9536ee4))
+
 # [3.10.0](https://github.com/kidney-genetics-org/nc-scorer/compare/v3.9.5...v3.10.0) (2026-12-29)
 
 ### Features
