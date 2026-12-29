@@ -1,3 +1,9 @@
+# [3.10.0](https://github.com/kidney-genetics-org/nc-scorer/compare/v3.9.5...v3.10.0) (2026-12-29)
+
+### Features
+
+* upgrade to variant-linker 4.3.0 with ESM exports, types, and clinical inputs ([d27d642](https://github.com/kidney-genetics-org/nc-scorer/commit/d27d642f308a88d016fd699441cca84959f386b0))
+
 ## [3.9.5](https://github.com/kidney-genetics-org/nc-scorer/compare/v3.9.4...v3.9.5) (2026-12-28)
 
 ### Bug Fixes
